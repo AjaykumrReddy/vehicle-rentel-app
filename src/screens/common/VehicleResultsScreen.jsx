@@ -13,6 +13,7 @@ import Button from '../../components/ui/Button';
 import BackButton from '../../components/ui/BackButton';
 import Skeleton from '../../components/ui/Skeleton';
 import EmptyState from '../../components/ui/EmptyState';
+import RatingBadge from '../../components/ui/RatingBadge';
 
 const parseLocal = (iso) => new Date(iso);
 
@@ -52,6 +53,7 @@ function VehicleResultCard({ item, onPress }) {
               {[item.vehicle_type, distance].filter(Boolean).join('  ·  ')}
             </AppText>
           </View>
+          <View style={styles.rating}><RatingBadge average={item.avg_rating} count={item.review_count} /></View>
         </View>
         <View style={styles.price}>
           <AppText variant="heading" color="primary">{formatINR(item.hourly_rate)}<AppText variant="caption" color="textSecondary">/hr</AppText></AppText>
@@ -204,6 +206,7 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
   metaText: { marginLeft: 6, textTransform: 'capitalize' },
   price: { alignItems: 'flex-end' },
+  rating: { marginTop: 6 },
   windows: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
   windowsText: { marginLeft: 6, flex: 1 },
 });

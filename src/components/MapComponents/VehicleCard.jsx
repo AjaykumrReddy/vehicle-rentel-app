@@ -6,6 +6,7 @@ import { getVehicleIconName } from '../../utils/vehicle';
 import { useTheme } from '../../contexts/ThemeContext';
 import { radius } from '../../theme/tokens';
 import AppText from '../ui/AppText';
+import RatingBadge from '../ui/RatingBadge';
 import Button from '../ui/Button';
 
 const formatWalk = (meters) => {
@@ -59,6 +60,7 @@ export default function VehicleCard({ vehicle, onPress, userLocation, navigation
         <View style={styles.info}>
           <AppText variant="heading" numberOfLines={1}>{vehicle.brand} {vehicle.model}</AppText>
           {distanceText ? <AppText variant="caption" color="textSecondary">{distanceText}</AppText> : null}
+          <RatingBadge average={vehicle.avg_rating} count={vehicle.review_count} />
           <View style={styles.statusRow}>
             <View style={[styles.dot, { backgroundColor: vehicle.available ? colors.success : colors.error }]} />
             <AppText variant="caption" color="textSecondary">{vehicle.available ? 'Available' : 'Not available'}</AppText>

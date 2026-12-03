@@ -4,6 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { cancelBooking, getBookingDetails } from '../../api/bookingService';
+import { getBookingReviewStatus } from '../../api/reviewService';
+import StarRating from '../../components/ui/StarRating';
 import { useAlert } from '../../hooks/useAlert';
 import { getErrorMessage } from '../../utils/errors';
 import { getBookingState } from '../../utils/bookingStatus';
@@ -34,12 +36,16 @@ export default function BookingDetailsScreen({ route, navigation }) {
   const { colors } = useTheme();
   const { alertConfig, visible, hideAlert, showWarning, showError, showSuccess } = useAlert();
   const [cancelling, setCancelling] = React.useState(false);
+  const [review, setReview] = React.useState(null);
 
   // Fresh copy from the server: status, pickup code and deposit may have changed since the list loaded
   React.useEffect(() => {
     (async () => {
       try {
-        setDetail(await getBookingDetails(routeBooking.booking_id || routeBooking.id));
+        const id = routeBooking.booking_id || routeBooking.id;
+        const fresh = await getBookingDetails(id);
+        setDetail(fresh);
+        if ((fresh.status || '').toLowerCase() === 'completed') setReview(await getBookingReviewStatus(id));
       } catch {
         // The list copy is still shown
       }
@@ -134,6 +140,24 @@ export default function BookingDetailsScreen({ route, navigation }) {
           </View>
         </View>
 
+        {review?.can_review ? (
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <AppText variant="bodyStrong">How was your trip?</AppText>
+            <AppText variant="caption" color="textSecondary" style={styles.rateHint}>Rate the vehicle and owner to help other renters.</AppText>
+            <Button
+              title="Rate this trip"
+              icon="star-outline"
+              onPress={() => navigation.navigate('WriteReview', { bookingId, role: 'renter', subject: `${vehicle.brand ?? ''} ${vehicle.model ?? ''}`.trim() })}
+            />
+          </View>
+        ) : review?.my_review ? (
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <AppText variant="label" color="textSecondary" style={styles.cardTitle}>Your rating</AppText>
+            <StarRating value={review.my_review.rating} />
+            {review.my_review.comment ? <AppText color="textSecondary" style={styles.rateHint}>{review.my_review.comment}</AppText> : null}
+          </View>
+        ) : null}
+
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <AppText variant="label" color="textSecondary" style={styles.cardTitle}>Payment</AppText>
           <Line label="Total" value={formatINR(booking.total_amount)} strong />
@@ -176,6 +200,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   footer: { padding: 16, gap: 8, borderTopWidth: 1 },
   cancel: { minHeight: 44 },
+  rateHint: { marginTop: 6, marginBottom: 12 },
   codeCard: { alignItems: 'center', borderWidth: 1.5 },
   code: { fontSize: 40, lineHeight: 52, fontWeight: '800', letterSpacing: 6, marginVertical: 6 },
   codeHint: { textAlign: 'center' },

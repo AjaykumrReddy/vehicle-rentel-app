@@ -5,6 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 
 import { getUserData, clearAuthData, getAuthToken } from '../../utils/storage';
 import { getUserVehicles } from '../../api/authService';
+import { getMyRatings } from '../../api/reviewService';
 import api from '../../api/axios';
 import ProfileHeader from '../../components/ProfileComponents/ProfileHeader';
 import MyVehiclesSection from '../../components/ProfileComponents/MyVehiclesSection';
@@ -21,6 +22,7 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
   const [userData, setUserData] = useState<any>(null);
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [ratings, setRatings] = useState<any>(null);
 
   const load = useCallback(async () => {
     setUserData(await getUserData());
@@ -29,6 +31,7 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
       if (token) {
         api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
         setVehicles(await getUserVehicles());
+        setRatings(await getMyRatings());
       }
     } catch {
       // Keep whatever we already have; the list is not critical for the profile.
@@ -73,7 +76,7 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         >
-          <ProfileHeader userData={userData} vehicleCount={vehicles.length} />
+          <ProfileHeader userData={userData} vehicleCount={vehicles.length} ratings={ratings} />
           <MyVehiclesSection
             vehicles={vehicles}
             onAddVehicle={() => navigation.navigate('AddVehicle')}

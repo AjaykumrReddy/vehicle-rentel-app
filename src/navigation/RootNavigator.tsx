@@ -17,7 +17,7 @@ import BottomTabNavigator from './BottomTabNavigator';
 import { LoginScreen, OTPVerificationScreen, SignupScreen } from '../screens/auth';
 
 // Booking screens
-import { VehicleBookingScreen, MyBookingsScreen, BookingDetailsScreen } from '../screens/booking';
+import { VehicleBookingScreen, MyBookingsScreen, BookingDetailsScreen, WriteReviewScreen } from '../screens/booking';
 
 // Payment screens
 import { PaymentScreen, WebViewPaymentScreen, PaymentSuccessScreen } from '../screens/payment';
@@ -78,6 +78,7 @@ export default function RootNavigator() {
         <Stack.Screen name="VehicleBooking" component={VehicleBookingScreen} options={{ headerShown: false }} />
         <Stack.Screen name="MyBookings" component={MyBookingsScreen} options={{ headerShown: false }} />
         <Stack.Screen name="BookingDetails" component={BookingDetailsScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="WriteReview" component={WriteReviewScreen} options={{ headerShown: false }} />
         <Stack.Screen name="OwnerDashboard" component={OwnerDashboardScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Chat" component={ChatScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Payment" component={PaymentScreen} options={{ headerShown: false }} />

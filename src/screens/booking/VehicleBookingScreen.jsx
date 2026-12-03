@@ -4,6 +4,9 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getVehicleAvailabilitySlots } from '../../api/vehicleService';
+import { getVehicleReviews } from '../../api/reviewService';
+import StarRating from '../../components/ui/StarRating';
+import RatingBadge from '../../components/ui/RatingBadge';
 import { createVehicleBooking } from '../../api/bookingService';
 import { getErrorMessage } from '../../utils/errors';
 import { getVehicleIconName } from '../../utils/vehicle';
@@ -141,6 +144,11 @@ export default function VehicleBookingScreen({ route, navigation }) {
   const [fetchedSlot, setSelectedSlot] = useState(null);
   const selectedSlot = flexible && win ? { id: win.slot_id, hourly_rate: win.hourly_rate, daily_rate: win.daily_rate } : fetchedSlot;
   const [fetchingSlots, setFetchingSlots] = useState(!flexible);
+  const [reviews, setReviews] = useState(null);
+
+  useEffect(() => {
+    getVehicleReviews(vehicle.id, 3).then(setReviews).catch(() => {});
+  }, []);
   const [booking, setBooking] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
 
@@ -291,6 +299,28 @@ export default function VehicleBookingScreen({ route, navigation }) {
             </View>
           ) : null}
 
+          {reviews ? (
+            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.reviewHead}>
+                <AppText variant="label" color="textSecondary">Reviews</AppText>
+                <RatingBadge average={reviews.average} count={reviews.count} />
+              </View>
+              {reviews.reviews.length === 0 ? (
+                <AppText color="textSecondary">No reviews yet. Be the first to ride and rate it.</AppText>
+              ) : (
+                reviews.reviews.map((r, i) => (
+                  <View key={r.id} style={[styles.review, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
+                    <View style={styles.reviewHead}>
+                      <AppText variant="bodyStrong">{r.reviewer_name?.split(' ')[0] || 'Renter'}</AppText>
+                      <StarRating value={r.rating} size={14} />
+                    </View>
+                    {r.comment ? <AppText color="textSecondary">{r.comment}</AppText> : null}
+                  </View>
+                ))
+              )}
+            </View>
+          ) : null}
+
           {/* Trip */}
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <AppText variant="label" color="textSecondary" style={styles.cardTitle}>Your trip</AppText>
@@ -380,6 +410,8 @@ const styles = StyleSheet.create({
   dot: { height: 6, borderRadius: 3 },
   body: { padding: 20 },
   specs: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 },
+  reviewHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  review: { paddingVertical: 10 },
   chipGroup: { marginBottom: 14 },
   chipLabel: { marginBottom: 8 },
   timeChip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, borderWidth: 1, marginRight: 8 },

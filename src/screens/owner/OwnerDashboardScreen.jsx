@@ -160,7 +160,8 @@ export default function OwnerDashboardScreen({ navigation }) {
     setTripBusy(false);
     if (!result.success) { setCompleteError(result.error); return; }
     const { deposit_status: deposit, late_minutes: late } = result.data || {};
-    setActiveBookings((prev) => prev.filter((b) => b.id !== completeFor.id));
+    const finished = completeFor;
+    setActiveBookings((prev) => prev.filter((b) => b.id !== finished.id));
     setCompleteFor(null);
     loadDashboardData();
     showSuccess(
@@ -168,7 +169,11 @@ export default function OwnerDashboardScreen({ navigation }) {
       [
         deposit === 'released' ? 'The security deposit is being refunded to the renter.' : deposit === 'withheld' ? 'You kept the security deposit.' : '',
         late > 0 ? `The vehicle came back ${late >= 60 ? `${Math.floor(late / 60)}h ${late % 60}m` : `${late} min`} late.` : '',
-      ].filter(Boolean).join(' ') || 'Thanks for hosting.'
+      ].filter(Boolean).join(' ') || 'Thanks for hosting.',
+      [
+        { text: 'Rate renter', onPress: () => navigation.navigate('WriteReview', { bookingId: finished.id, role: 'owner', subject: finished.customer?.name }) },
+        { text: 'Not now', style: 'cancel' },
+      ]
     );
   };
 
