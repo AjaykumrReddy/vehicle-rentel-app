@@ -20,7 +20,7 @@ import { LoginScreen, OTPVerificationScreen, SignupScreen } from '../screens/aut
 import { VehicleBookingScreen, MyBookingsScreen } from '../screens/booking';
 
 // Payment screens
-import { PaymentScreen, WebViewPaymentScreen, PaymentSuccessScreen, RazorpayWebViewScreen } from '../screens/payment';
+import { PaymentScreen, WebViewPaymentScreen, PaymentSuccessScreen } from '../screens/payment';
 
 // Individual screens
 import ProfileScreen from '../screens/profile/ProfileScreen';
@@ -82,7 +82,6 @@ export default function RootNavigator() {
         <Stack.Screen name="Payment" component={PaymentScreen} options={{ headerShown: false }} />
         <Stack.Screen name="WebViewPayment" component={WebViewPaymentScreen} options={{ headerShown: false }} />
         <Stack.Screen name="PaymentSuccess" component={PaymentSuccessScreen} options={{ headerShown: false }} />
-        <Stack.Screen name="RazorpayWebView" component={RazorpayWebViewScreen} options={{ headerShown: false }} />
       </Stack.Navigator>
     </NavigationContainer>
   );

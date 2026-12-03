@@ -147,7 +147,7 @@ export default function PaymentScreen({ route, navigation }) {
         <View style={[styles.securityCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.securityTitle, { color: colors.text }]}>🔒 Secure Payment</Text>
           <Text style={[styles.securityText, { color: colors.textSecondary }]}>
-            Your payment is secured by Razorpay with 256-bit SSL encryption. 
+            Your payment is secured by Cashfree Payments with 256-bit SSL encryption. 
             We support UPI, Cards, Wallets, and Net Banking.
           </Text>
         </View>

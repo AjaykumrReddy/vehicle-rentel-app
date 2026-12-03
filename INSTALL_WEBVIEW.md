@@ -9,4 +9,4 @@ npm install react-native-webview
 ```
 
 # Usage
-The WebView-based Razorpay integration is now production-ready and works in Expo managed workflow.
+The WebView-based Cashfree integration is now production-ready and works in Expo managed workflow.

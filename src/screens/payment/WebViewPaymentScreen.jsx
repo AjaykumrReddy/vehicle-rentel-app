@@ -1,24 +1,31 @@
 import React, { useState, useRef } from 'react';
 import {
+  Linking,
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
 import { useTheme } from '../../contexts/ThemeContext';
 import { paymentAPI } from '../../api/paymentAPI';
+import { useAlert } from '../../hooks/useAlert';
+import CustomAlert from '../../components/CommonComponents/CustomAlert';
+
+// Must match the host/path of CASHFREE_RETURN_URL on the backend
+const RETURN_URL_MARKER = 'payment-return';
 
 export default function WebViewPaymentScreen({ route, navigation }) {
   const { colors } = useTheme();
   const { booking } = route.params;
   const [loading, setLoading] = useState(true);
-  const [paymentUrl, setPaymentUrl] = useState(null);
+  const [paymentHtml, setPaymentHtml] = useState(null);
+  const [orderId, setOrderId] = useState(null);
+  const [isVerifying, setVerifying] = useState(false);
+  const verifying = useRef(false);
   const webViewRef = useRef(null);
+  const { alertConfig, visible, hideAlert, showError, showWarning } = useAlert();
 
   React.useEffect(() => {
     initializePayment();
@@ -32,194 +39,115 @@ export default function WebViewPaymentScreen({ route, navigation }) {
       );
 
       if (response.success) {
-        const { order_id, amount, key } = response.data;
-        const paymentHtml = generatePaymentHTML(order_id, amount, key);
-        setPaymentUrl(`data:text/html;charset=utf-8,${encodeURIComponent(paymentHtml)}`);
+        const { order_id, payment_session_id, environment } = response.data;
+        setOrderId(order_id);
+        setPaymentHtml(generatePaymentHTML(payment_session_id, environment));
       } else {
-        Alert.alert('Error', 'Failed to initialize payment');
-        navigation.goBack();
+        const detail = response.error?.detail || 'Failed to initialize payment';
+        showError('Error', detail, [{ text: 'OK', onPress: () => navigation.goBack() }]);
       }
     } catch (error) {
-      Alert.alert('Error', 'Payment initialization failed');
-      navigation.goBack();
+      showError('Error', 'Payment initialization failed', [{ text: 'OK', onPress: () => navigation.goBack() }]);
     } finally {
       setLoading(false);
     }
   };
 
-  const generatePaymentHTML = (orderId, amount, key) => {
-    return `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-        <style>
-          body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            margin: 0;
-            padding: 20px;
-            background: #f5f5f5;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-          }
-          .container {
-            background: white;
-            padding: 30px;
-            border-radius: 12px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-            text-align: center;
-            max-width: 400px;
-            width: 100%;
-          }
-          .amount {
-            font-size: 32px;
-            font-weight: bold;
-            color: #007AFF;
-            margin: 20px 0;
-          }
-          .pay-button {
-            background: #007AFF;
-            color: white;
-            border: none;
-            padding: 16px 32px;
-            border-radius: 8px;
-            font-size: 18px;
-            font-weight: 600;
-            cursor: pointer;
-            width: 100%;
-            margin-top: 20px;
-          }
-          .pay-button:hover {
-            background: #0056CC;
-          }
-          .vehicle-info {
-            margin-bottom: 20px;
-            padding: 16px;
-            background: #f8f9fa;
-            border-radius: 8px;
-          }
-        </style>
-      </head>
-      <body>
-        <script>
-          function startPayment() {
-            const options = {
-              key: '${key}' || 'rzp_test_RDpbQdPVx3MOT1',
-              amount: ${amount},
-              currency: 'INR',
-              order_id: '${orderId}',
-              name: 'Vehicle Rental',
-              description: 'Payment for ${booking.vehicle?.brand} ${booking.vehicle?.model}',
-              prefill: {
-                email: '${booking.customer?.email || ''}',
-                contact: '${booking.customer?.phone || ''}',
-                name: '${booking.customer?.name || ''}'
-              },
-              theme: {
-                color: '#007AFF'
-              },
-              handler: function(response) {
-                window.ReactNativeWebView.postMessage(JSON.stringify({
-                  type: 'PAYMENT_SUCCESS',
-                  data: response
-                }));
-              },
-              modal: {
-                ondismiss: function() {
-                  window.ReactNativeWebView.postMessage(JSON.stringify({
-                    type: 'PAYMENT_CANCELLED'
-                  }));
-                }
-              }
-            };
+  // Opens the Cashfree hosted checkout. When the payment finishes Cashfree redirects
+  // to the return_url, which we intercept in handleShouldStartLoad.
+  const generatePaymentHTML = (paymentSessionId, environment) => `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+    </head>
+    <body style="font-family: sans-serif; text-align: center; padding-top: 40px;">
+      <p>Opening secure checkout...</p>
+      <script>
+        window.onload = function () {
+          var cashfree = Cashfree({ mode: '${environment === 'production' ? 'production' : 'sandbox'}' });
+          cashfree.checkout({
+            paymentSessionId: '${paymentSessionId}',
+            redirectTarget: '_self'
+          });
+        };
+      </script>
+    </body>
+    </html>
+  `;
 
-            const rzp = new Razorpay(options);
-            rzp.open();
-          }
+  const handleShouldStartLoad = (request) => {
+    const url = request.url || '';
 
-          // Auto-start payment when page loads
-          setTimeout(startPayment, 1000);
-        </script>
-      </body>
-      </html>
-    `;
-  };
-
-  const handleWebViewMessage = async (event) => {
-    try {
-      const message = JSON.parse(event.nativeEvent.data);
-      
-      if (message.type === 'PAYMENT_SUCCESS') {
-        setLoading(true);
-        await verifyPayment(message.data);
-      } else if (message.type === 'PAYMENT_CANCELLED') {
-        Alert.alert('Payment Cancelled', 'You cancelled the payment process.');
-        navigation.goBack();
+    if (url.includes(RETURN_URL_MARKER)) {
+      if (!verifying.current) {
+        verifying.current = true;
+        verifyPayment();
       }
-    } catch (error) {
-      console.error('Error handling WebView message:', error);
+      return false;
     }
+
+    // UPI apps / intents etc. must be opened outside the WebView
+    if (!/^(https?:|about:|data:)/i.test(url)) {
+      Linking.openURL(url).catch(() => {
+        showWarning('App not found', 'Could not open the selected payment app.');
+      });
+      return false;
+    }
+    return true;
   };
 
-  const verifyPayment = async (paymentData) => {
+  const verifyPayment = async () => {
+    setVerifying(true);
     try {
-      const response = await paymentAPI.verifyPayment({
-        booking_id: booking.booking_id || booking.id,
-        razorpay_order_id: paymentData.razorpay_order_id,
-        razorpay_payment_id: paymentData.razorpay_payment_id,
-        razorpay_signature: paymentData.razorpay_signature
-      });
+      const response = await paymentAPI.verifyPayment({ order_id: orderId });
 
       if (response.success) {
-        Alert.alert(
-          'Payment Successful!',
-          'Your booking has been confirmed.',
-          [
-            {
-              text: 'OK',
-              onPress: () => navigation.navigate('PaymentSuccess', { 
-                booking, 
-                paymentData: response.data 
-              })
-            }
-          ]
-        );
+        navigation.replace('PaymentSuccess', {
+          booking,
+          paymentData: response.data
+        });
       } else {
-        Alert.alert('Payment Verification Failed', 'Please contact support.');
-        navigation.goBack();
+        const detail = response.error?.detail || 'Payment was not completed.';
+        showError('Payment Failed', detail, [{ text: 'OK', onPress: () => navigation.goBack() }]);
       }
     } catch (error) {
-      Alert.alert('Error', 'Payment verification failed');
-      navigation.goBack();
+      showError('Error', 'Payment verification failed', [{ text: 'OK', onPress: () => navigation.goBack() }]);
     } finally {
-      setLoading(false);
+      setVerifying(false);
+      verifying.current = false;
     }
   };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-        <View style={{ width: 24 }} />
-      </View>
+      {alertConfig && (
+        <CustomAlert
+          visible={visible}
+          title={alertConfig.title}
+          message={alertConfig.message}
+          buttons={alertConfig.buttons}
+          type={alertConfig.type}
+          onClose={hideAlert}
+        />
+      )}
 
-      {loading ? (
+      {loading || isVerifying ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
           <Text style={[styles.loadingText, { color: colors.text }]}>
-            {paymentUrl ? 'Processing payment...' : 'Initializing payment...'}
+            {isVerifying ? 'Confirming payment...' : 'Initializing payment...'}
           </Text>
         </View>
       ) : (
-        paymentUrl && (
+        paymentHtml && (
           <WebView
             ref={webViewRef}
-            source={{ uri: paymentUrl }}
+            source={{ html: paymentHtml, baseUrl: 'https://sdk.cashfree.com' }}
             style={styles.webview}
-            onMessage={handleWebViewMessage}
+            originWhitelist={['*']}
+            onShouldStartLoadWithRequest={handleShouldStartLoad}
             javaScriptEnabled={true}
             domStorageEnabled={true}
             startInLoadingState={true}

@@ -4,14 +4,22 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  BackHandler,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
+import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../../contexts/ThemeContext';
 
 export default function PaymentSuccessScreen({ route, navigation }) {
   const { colors } = useTheme();
   const { booking, paymentData } = route.params;
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+      return () => subscription.remove();
+    }, [])
+  );
 
   const formatDateTime = (dateString) => {
     const date = new Date(dateString);
@@ -74,13 +82,13 @@ export default function PaymentSuccessScreen({ route, navigation }) {
         </View>
 
         {/* Payment ID */}
-        {paymentData?.razorpay_payment_id && (
+        {paymentData?.cashfree_payment_id && (
           <View style={[styles.paymentIdCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.paymentIdLabel, { color: colors.textSecondary }]}>
               Payment ID
             </Text>
             <Text style={[styles.paymentIdValue, { color: colors.text }]}>
-              {paymentData.razorpay_payment_id}
+              {paymentData.cashfree_payment_id}
             </Text>
           </View>
         )}
@@ -90,7 +98,10 @@ export default function PaymentSuccessScreen({ route, navigation }) {
       <View style={[styles.footer, { backgroundColor: colors.card, borderTopColor: colors.border }]}>
         <TouchableOpacity
           style={[styles.secondaryButton, { borderColor: colors.border }]}
-          onPress={() => navigation.navigate('MyBookings')}
+          onPress={() => navigation.reset({
+            index: 1,
+            routes: [{ name: 'MainTabs' }, { name: 'MyBookings' }]
+          })}
         >
           <Text style={[styles.secondaryButtonText, { color: colors.text }]}>
             View Bookings
@@ -99,7 +110,7 @@ export default function PaymentSuccessScreen({ route, navigation }) {
         
         <TouchableOpacity
           style={[styles.primaryButton, { backgroundColor: colors.primary }]}
-          onPress={() => navigation.navigate('Map')}
+          onPress={() => navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] })}
         >
           <Text style={styles.primaryButtonText}>Book Another</Text>
         </TouchableOpacity>

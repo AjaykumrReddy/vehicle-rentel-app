@@ -7,8 +7,8 @@ export const paymentAPI = {
       amount: amount
     }),
 
-  verifyPayment: (paymentData) =>
-    apiClient.post('/payments/verify', paymentData),
+  verifyPayment: ({ order_id }) =>
+    apiClient.post('/payments/verify', { order_id }),
 
   getPaymentStatus: (bookingId) =>
     apiClient.get(`/payments/status/${bookingId}`)
