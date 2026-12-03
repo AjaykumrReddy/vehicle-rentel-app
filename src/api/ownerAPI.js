@@ -12,6 +12,8 @@ export const ownerAPI = {
   },
   startTrip: (bookingId, pickupCode) =>
     api.patch(`/owner/bookings/${bookingId}/start`, { pickup_code: pickupCode }),
+  extendWait: (bookingId) => api.patch(`/owner/bookings/${bookingId}/extend-wait`),
+  markNoShow: (bookingId) => api.patch(`/owner/bookings/${bookingId}/no-show`),
   completeTrip: (bookingId, releaseDeposit, note) =>
     api.patch(`/owner/bookings/${bookingId}/complete`, { release_deposit: releaseDeposit, note: note || null }),
   updateVehicleAvailability: (vehicleId, isAvailable) =>

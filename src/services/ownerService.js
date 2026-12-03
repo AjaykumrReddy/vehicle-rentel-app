@@ -53,6 +53,14 @@ class OwnerService {
     return run(() => ownerAPI.startTrip(bookingId, pickupCode), 'Could not start the trip');
   }
 
+  extendWait(bookingId) {
+    return run(() => ownerAPI.extendWait(bookingId), 'Could not extend the wait');
+  }
+
+  markNoShow(bookingId) {
+    return run(() => ownerAPI.markNoShow(bookingId), 'Could not mark a no-show');
+  }
+
   completeTrip(bookingId, releaseDeposit, note) {
     return run(() => ownerAPI.completeTrip(bookingId, releaseDeposit, note), 'Could not complete the trip');
   }

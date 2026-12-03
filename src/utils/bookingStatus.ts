@@ -40,6 +40,8 @@ export function getBookingState(b: BookingLike): BookingState {
       return { ...base, label: 'In progress', tone: 'info', message: 'Your trip is under way. Return the vehicle on time.', canChat: true };
     case 'COMPLETED':
       return { ...base, label: 'Completed', tone: 'neutral', message: 'This trip is finished. Thanks for riding with Redi Rental.', canChat: true };
+    case 'NO_SHOW':
+      return { ...base, label: 'No-show', tone: 'danger', message: 'The vehicle was not collected in time. The owner kept the rental amount and your security deposit was refunded.' };
     case 'CANCELLED':
       return { ...base, label: 'Cancelled', tone: 'danger', message: refunded ? 'Cancelled. Your refund has been started.' : 'This booking was cancelled.' };
     case 'REJECTED':

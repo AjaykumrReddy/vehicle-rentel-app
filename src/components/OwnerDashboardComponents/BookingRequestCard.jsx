@@ -6,16 +6,17 @@ import AppText from '../ui/AppText';
 import Button from '../ui/Button';
 import StatusChip from '../ui/StatusChip';
 import VehicleThumb from './VehicleThumb';
-import { formatDateTime, formatDuration, formatINR, hoursBetween } from '../../utils/format';
+import { formatDateTime, formatDuration, formatINR, hoursBetween, formatTime } from '../../utils/format';
 import { radius } from '../../theme/tokens';
 
 /** Used for both pending requests (with Accept/Reject) and confirmed bookings (chat only). */
-export default function BookingRequestCard({ item, onAccept, onReject, onChat, onStart, onComplete, active = false }) {
+export default function BookingRequestCard({ item, onAccept, onReject, onChat, onStart, onComplete, onExtend, onNoShow, active = false }) {
   const { colors } = useTheme();
   const status = (item.status || '').toUpperCase();
   const inProgress = status === 'ACTIVE';
   const overdue = inProgress && item.end_time && new Date(item.end_time) < new Date();
   const paid = (item.payment_status || '').toUpperCase() === 'PAID';
+  const holdOver = !!item.hold_until && new Date(item.hold_until) <= new Date();
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -46,6 +47,18 @@ export default function BookingRequestCard({ item, onAccept, onReject, onChat, o
         <AppText variant="caption" color="textSecondary">{formatDuration(hoursBetween(item.start_time, item.end_time))} · you earn</AppText>
         <AppText variant="heading">{formatINR(item.total_amount)}</AppText>
       </View>
+
+      {active && !inProgress && paid && item.hold_until ? (
+        <View style={styles.hold}>
+          <AppText variant="caption" color={holdOver ? 'error' : 'textSecondary'}>
+            {holdOver ? `Pickup hold ended at ${formatTime(item.hold_until)}. The renter has not collected the vehicle.` : `Pickup held until ${formatTime(item.hold_until)}`}
+          </AppText>
+          <View style={styles.holdActions}>
+            {item.can_extend ? <Button title="Wait 1 more hour" variant="ghost" onPress={() => onExtend && onExtend(item)} style={styles.holdBtn} /> : null}
+            {holdOver ? <Button title="Renter didn't show" variant="danger" onPress={() => onNoShow && onNoShow(item)} style={styles.holdBtn} /> : null}
+          </View>
+        </View>
+      ) : null}
 
       <View style={styles.actions}>
         <Pressable
@@ -80,6 +93,9 @@ const styles = StyleSheet.create({
   times: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: radius.md, marginTop: 14 },
   timeCol: { flex: 1 },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
+  hold: { marginTop: 12 },
+  holdActions: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 2 },
+  holdBtn: { minHeight: 40, paddingHorizontal: 4, marginRight: 8 },
   actions: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 10 },
   chat: { width: 48, height: 48, borderRadius: radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   btn: { flex: 1 },

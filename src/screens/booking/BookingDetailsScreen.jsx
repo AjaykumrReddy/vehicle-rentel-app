@@ -10,7 +10,7 @@ import { useAlert } from '../../hooks/useAlert';
 import { getErrorMessage } from '../../utils/errors';
 import { getBookingState } from '../../utils/bookingStatus';
 import { getVehicleIconName } from '../../utils/vehicle';
-import { formatINR, formatDateTime, formatDuration, hoursBetween } from '../../utils/format';
+import { formatINR, formatDateTime, formatDuration, hoursBetween, formatTime } from '../../utils/format';
 import { radius } from '../../theme/tokens';
 import CustomAlert from '../../components/CommonComponents/CustomAlert';
 import AppText from '../../components/ui/AppText';
@@ -120,6 +120,11 @@ export default function BookingDetailsScreen({ route, navigation }) {
               {booking.pickup_code.split('').join(' ')}
             </AppText>
             <AppText variant="caption" color="textSecondary" style={styles.codeHint}>Tell the owner this code when you collect the vehicle. Do not share it before then.</AppText>
+            {booking.hold_until ? (
+              <AppText variant="caption" color="error" style={styles.codeHint}>
+                Your pickup is held until {formatTime(booking.hold_until)}. If you have not collected the vehicle by then, the owner can mark you as a no-show and keep the rental amount.
+              </AppText>
+            ) : null}
           </View>
         ) : null}
 

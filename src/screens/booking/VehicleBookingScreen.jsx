@@ -6,6 +6,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { getVehicleAvailabilitySlots } from '../../api/vehicleService';
 import { getVehicleReviews } from '../../api/reviewService';
 import StarRating from '../../components/ui/StarRating';
+import { holdMinutes, formatHold } from '../../utils/holdPolicy';
 import RatingBadge from '../../components/ui/RatingBadge';
 import { createVehicleBooking } from '../../api/bookingService';
 import { getErrorMessage } from '../../utils/errors';
@@ -381,6 +382,14 @@ export default function VehicleBookingScreen({ route, navigation }) {
               </AppText>
             </View>
           ) : null}
+          {price && start && end ? (
+            <View style={[styles.note, styles.warnNote]}>
+              <Ionicons name="time" size={18} color={colors.accent} />
+              <AppText variant="caption" color="textSecondary" style={styles.noteText}>
+                Arrive within {formatHold(holdMinutes(start, end))} of pickup time. After that the owner can mark a no-show and keep the rental amount; your deposit is refunded.
+              </AppText>
+            </View>
+          ) : null}
         </View>
       </ScrollView>
 
@@ -425,6 +434,7 @@ const styles = StyleSheet.create({
   unavailable: { flexDirection: 'row', alignItems: 'center' },
   note: { flexDirection: 'row', alignItems: 'center', marginTop: 16, paddingHorizontal: 4 },
   noteText: { marginLeft: 8, flex: 1 },
+  warnNote: { marginTop: 8 },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: 1 },
   footerInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 12 },
   payBtn: { minWidth: 170 },

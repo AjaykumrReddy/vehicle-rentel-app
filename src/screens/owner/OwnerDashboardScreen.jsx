@@ -28,7 +28,7 @@ const EMPTY = {
 
 export default function OwnerDashboardScreen({ navigation }) {
   const { colors } = useTheme();
-  const { alertConfig, visible, hideAlert, showError, showSuccess } = useAlert();
+  const { alertConfig, visible, hideAlert, showError, showSuccess, showWarning } = useAlert();
   const [activeTab, setActiveTab] = useState(0);
   const pagerRef = useRef(null);
   const [bookingRequests, setBookingRequests] = useState([]);
@@ -140,6 +140,35 @@ export default function OwnerDashboardScreen({ navigation }) {
     }
   };
 
+  const extendWait = async (booking) => {
+    const result = await OwnerService.extendWait(booking.id);
+    if (!result.success) { showError('Could not extend', result.error); return; }
+    setActiveBookings((prev) => prev.map((b) => (b.id === booking.id ? { ...b, hold_until: result.data.hold_until, can_extend: result.data.can_extend } : b)));
+    showSuccess('Wait extended', 'The pickup is held for one more hour. Let the renter know in chat.');
+  };
+
+  const confirmNoShow = (booking) =>
+    showWarning(
+      'Mark as no-show?',
+      `The renter will not get the rental amount back. You earn ${formatINR(booking.base_amount)}, and their security deposit is refunded. This cannot be undone.`,
+      [
+        { text: 'Not yet', style: 'cancel' },
+        {
+          text: 'Mark no-show',
+          style: 'destructive',
+          onPress: async () => {
+            const result = await OwnerService.markNoShow(booking.id);
+            setTimeout(() => {
+              if (!result.success) { showError('Could not mark no-show', result.error); return; }
+              setActiveBookings((prev) => prev.filter((b) => b.id !== booking.id));
+              loadDashboardData();
+              showSuccess('Marked as no-show', `${formatINR(result.data.owner_amount)} is added to your earnings.`);
+            }, 350);
+          },
+        },
+      ]
+    );
+
   const openStart = (booking) => { setStartFor(booking); setPickupCode(''); setStartError(''); };
   const openComplete = (booking) => { setCompleteFor(booking); setKeepDeposit(false); setDepositNote(''); setCompleteError(''); };
 
@@ -211,7 +240,7 @@ export default function OwnerDashboardScreen({ navigation }) {
           />
         );
       }
-      if (i === 1) return <ActiveBookingCard item={item} onChat={handleChatPress} onStart={openStart} onComplete={openComplete} />;
+      if (i === 1) return <ActiveBookingCard item={item} onChat={handleChatPress} onStart={openStart} onComplete={openComplete} onExtend={extendWait} onNoShow={confirmNoShow} />;
       return <VehicleCard item={item} onToggleAvailability={toggleVehicleAvailability} onEditRates={handleEditVehicle} />;
     };
 
