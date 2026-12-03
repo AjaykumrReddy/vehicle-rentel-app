@@ -1,116 +1,82 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
+import AppText from '../ui/AppText';
+import { radius } from '../../theme/tokens';
 
-interface ProfileMenuProps {
-  onLogout: () => void;
+interface Props {
   navigation: any;
+  onLogout: () => void;
 }
 
-export default function ProfileMenu({ navigation, onLogout }: ProfileMenuProps) {
-  const { colors } = useTheme();
-  const menuItems = [
-    { icon: '🚗', title: 'My Bookings', subtitle: 'View your rental history', onPress: () => {navigation.navigate('MyBookings');} },
-    { icon: '📋', title: 'Owner Dashboard', subtitle: 'Manage booking requests', onPress: () => {navigation.navigate('OwnerDashboard');} },
-    { icon: '💳', title: 'Payment Methods', subtitle: 'Manage cards & wallets', onPress: () => {} },
-    { icon: '🎫', title: 'Offers & Coupons', subtitle: 'Available discounts', onPress: () => {} },
-    { icon: '📍', title: 'Saved Addresses', subtitle: 'Home, work & more', onPress: () => {} },
-    { icon: '🛡️', title: 'Safety', subtitle: 'Emergency contacts & settings', onPress: () => {} },
-    { icon: '❓', title: 'Help & Support', subtitle: 'FAQs & contact us', onPress: () => {} },
-    { icon: '⚖️', title: 'Legal', subtitle: 'Terms & privacy policy', onPress: () => {} },
+type Row = { icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string; onPress: () => void };
+
+export default function ProfileMenu({ navigation, onLogout }: Props) {
+  const { colors, isDarkMode, toggleTheme } = useTheme();
+
+  const rows: Row[] = [
+    { icon: 'receipt-outline', title: 'My trips', subtitle: 'Bookings you have made', onPress: () => navigation.navigate('MyBookings') },
+    { icon: 'speedometer-outline', title: 'Host dashboard', subtitle: 'Requests and earnings from your vehicles', onPress: () => navigation.navigate('OwnerDashboard') },
   ];
 
   return (
-    <>
-      {/* Menu Items */}
-      <View style={[styles.menuSection, { backgroundColor: colors.surface }]}>
-        {menuItems.map((item, index) => (
-          <TouchableOpacity key={`menu-${index}-${item.title}`} style={[styles.menuItem, { borderBottomColor: colors.border }]} onPress={item.onPress}>
-            <View style={styles.menuLeft}>
-              <Text style={styles.menuIcon}>{item.icon}</Text>
-              <View>
-                <Text style={[styles.menuTitle, { color: colors.text }]}>{item.title}</Text>
-                <Text style={[styles.menuSubtitle, { color: colors.textSecondary }]}>{item.subtitle}</Text>
-              </View>
+    <View style={styles.wrap}>
+      <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        {rows.map((row, i) => (
+          <Pressable
+            key={row.title}
+            accessibilityRole="button"
+            onPress={row.onPress}
+            style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}
+          >
+            <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}>
+              <Ionicons name={row.icon} size={20} color={colors.primary} />
             </View>
-            <Text style={[styles.chevron, { color: colors.textSecondary }]}>›</Text>
-          </TouchableOpacity>
+            <View style={styles.text}>
+              <AppText variant="bodyStrong">{row.title}</AppText>
+              <AppText variant="caption" color="textSecondary">{row.subtitle}</AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+          </Pressable>
         ))}
+        <View style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
+          <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}>
+            <Ionicons name="moon-outline" size={20} color={colors.primary} />
+          </View>
+          <View style={styles.text}>
+            <AppText variant="bodyStrong">Dark mode</AppText>
+          </View>
+          <Switch
+            value={isDarkMode}
+            onValueChange={toggleTheme}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            accessibilityLabel="Dark mode"
+          />
+        </View>
       </View>
 
-      {/* Logout */}
-      <TouchableOpacity style={[styles.logoutButton, { backgroundColor: colors.surface }]} onPress={onLogout}>
-        <Text style={[styles.logoutText, { color: colors.error }]}>🚪 Logout</Text>
-      </TouchableOpacity>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onLogout}
+        style={[styles.logout, { backgroundColor: colors.errorSoft }]}
+      >
+        <Ionicons name="log-out-outline" size={20} color={colors.error} />
+        <AppText variant="bodyStrong" color="error" style={styles.logoutText}>Log out</AppText>
+      </Pressable>
 
-      {/* App Info */}
-      <View style={styles.appInfo}>
-        <Text style={[styles.appVersion, { color: colors.textSecondary }]}>Version 1.0.0</Text>
-        <Text style={[styles.memberSince, { color: colors.textSecondary }]}>Member since {new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</Text>
-      </View>
-    </>
+      <AppText variant="caption" color="textSecondary" style={styles.version}>Redi Rental · Version 1.0.0</AppText>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  menuSection: {
-    backgroundColor: '#fff',
-    marginBottom: 20,
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  menuLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  menuIcon: {
-    fontSize: 20,
-    marginRight: 15,
-  },
-  menuTitle: {
-    fontSize: 16,
-    color: '#333',
-    fontWeight: '500',
-  },
-  menuSubtitle: {
-    fontSize: 12,
-    color: '#666',
-    marginTop: 2,
-  },
-  chevron: {
-    fontSize: 20,
-    color: '#ccc',
-  },
-  logoutButton: {
-    backgroundColor: '#fff',
-    paddingVertical: 15,
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  logoutText: {
-    fontSize: 16,
-    color: '#ff4444',
-    fontWeight: '500',
-  },
-  appInfo: {
-    alignItems: 'center',
-    paddingBottom: 30,
-  },
-  appVersion: {
-    fontSize: 12,
-    color: '#999',
-    marginBottom: 5,
-  },
-  memberSince: {
-    fontSize: 12,
-    color: '#666',
-  },
+  wrap: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 32 },
+  group: { borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', padding: 14 },
+  icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  text: { flex: 1, marginLeft: 14 },
+  logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: radius.md, marginTop: 20 },
+  logoutText: { marginLeft: 8 },
+  version: { textAlign: 'center', marginTop: 20 },
 });

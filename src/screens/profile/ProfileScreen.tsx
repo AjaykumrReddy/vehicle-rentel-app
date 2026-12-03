@@ -1,112 +1,88 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  ScrollView,
-  StyleSheet,
-  ActivityIndicator,
-} from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 
 import { getUserData, clearAuthData, getAuthToken } from '../../utils/storage';
 import { getUserVehicles } from '../../api/authService';
 import api from '../../api/axios';
 import ProfileHeader from '../../components/ProfileComponents/ProfileHeader';
 import MyVehiclesSection from '../../components/ProfileComponents/MyVehiclesSection';
-import ProfileSettings from '../../components/ProfileComponents/ProfileSettings';
-import { useTheme } from '../../contexts/ThemeContext';
 import ProfileMenu from '../../components/ProfileComponents/ProfileMenu';
 import CustomAlert from '../../components/CommonComponents/CustomAlert';
+import Skeleton from '../../components/ui/Skeleton';
+import AppText from '../../components/ui/AppText';
+import { useTheme } from '../../contexts/ThemeContext';
 import { useAlert } from '../../hooks/useAlert';
 
 export default function ProfileScreen({ navigation }: { navigation: any }) {
   const { colors } = useTheme();
   const { alertConfig, visible, hideAlert, showWarning } = useAlert();
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [locationEnabled, setLocationEnabled] = useState(true);
   const [userData, setUserData] = useState<any>(null);
-  const [userVehicles, setUserVehicles] = useState<any[]>([]);
-  const [loadingVehicles, setLoadingVehicles] = useState(false);
+  const [vehicles, setVehicles] = useState<any[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    loadUserData();
-    loadUserVehicles();
-  }, []);
-
-  const loadUserData = async () => {
-    const data = await getUserData();
-    setUserData(data);
-  };
-
-  const loadUserVehicles = async () => {
+  const load = useCallback(async () => {
+    setUserData(await getUserData());
     try {
-      setLoadingVehicles(true);
       const token = await getAuthToken();
       if (token) {
         api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-        const vehicles = await getUserVehicles();
-        setUserVehicles(vehicles);
+        setVehicles(await getUserVehicles());
       }
-    } catch (error) {
-      console.error('Error loading user vehicles:', error);
-    } finally {
-      setLoadingVehicles(false);
+    } catch {
+      // Keep whatever we already have; the list is not critical for the profile.
     }
+  }, []);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
   };
 
   const handleLogout = () => {
-    showWarning(
-      'Logout',
-      'Are you sure you want to logout?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Logout',
-          style: 'destructive',
-          onPress: async () => {
-            await clearAuthData();
-            navigation.replace('Onboarding');
-          },
+    showWarning('Log out', 'Are you sure you want to log out?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Log out',
+        style: 'destructive',
+        onPress: async () => {
+          await clearAuthData();
+          navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
         },
-      ]
-    );
+      },
+    ]);
   };
-
-  const handleAddVehicle = () => {
-    navigation.navigate('AddVehicle');
-  };
-
-  const onVehicleDeleted = (deletedVehicleId: string) =>{
-    setUserVehicles(prevVehicles => prevVehicles.filter(vehicle => vehicle.id !== deletedVehicleId));
-  }
-
-  if (!userData) {
-    return (
-      <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    );
-  }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <ProfileHeader 
-          userData={userData} 
-          vehicleCount={userVehicles.length}
-          onBack={() => navigation.goBack()}
-        />
-        
-        <MyVehiclesSection vehicles={userVehicles} onAddVehicle={handleAddVehicle} onVehicleDeleted={onVehicleDeleted} navigation={navigation}/>
-        
-        <ProfileSettings 
-          notificationsEnabled={notificationsEnabled}
-          locationEnabled={locationEnabled}
-          onNotificationToggle={setNotificationsEnabled}
-          onLocationToggle={setLocationEnabled}
-        />
-        
-        <ProfileMenu navigation={navigation} onLogout={handleLogout} />
-      </ScrollView>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+      <View style={styles.top}>
+        <AppText variant="title">Profile</AppText>
+      </View>
+      {!userData ? (
+        <View style={styles.skeleton}>
+          <Skeleton height={64} style={{ marginBottom: 16 }} />
+          <Skeleton height={140} style={{ marginBottom: 16 }} />
+          <Skeleton height={160} />
+        </View>
+      ) : (
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+        >
+          <ProfileHeader userData={userData} vehicleCount={vehicles.length} />
+          <MyVehiclesSection
+            vehicles={vehicles}
+            onAddVehicle={() => navigation.navigate('AddVehicle')}
+            onVehicleDeleted={(id) => setVehicles((prev) => prev.filter((v) => v.id !== id))}
+            navigation={navigation}
+          />
+          <ProfileMenu navigation={navigation} onLogout={handleLogout} />
+        </ScrollView>
+      )}
 
       {alertConfig && (
         <CustomAlert
@@ -123,14 +99,7 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  loadingContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#f8f9fa',
-  },
+  container: { flex: 1 },
+  top: { paddingHorizontal: 20, paddingTop: 12 },
+  skeleton: { padding: 20 },
 });

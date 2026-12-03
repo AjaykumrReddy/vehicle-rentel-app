@@ -1,156 +1,131 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Image, StyleSheet, Modal } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import CustomAlert from '../CommonComponents/CustomAlert';
+import AppText from '../ui/AppText';
+import StatusChip from '../ui/StatusChip';
 import { useAlert } from '../../hooks/useAlert';
 import { deleteVehicle } from '../../api/vehicleService';
 import { useTheme } from '../../contexts/ThemeContext';
+import { getErrorMessage } from '../../utils/errors';
+import { radius } from '../../theme/tokens';
 
-interface MyVehiclesSectionProps {
+interface Props {
   vehicles: any[];
   onAddVehicle: () => void;
   onVehicleDeleted: (vehicleId: string) => void;
   navigation?: any;
 }
 
-export default function MyVehiclesSection({ vehicles, onAddVehicle, onVehicleDeleted, navigation }: MyVehiclesSectionProps) {
+const primaryPhoto = (photos?: any[]) => {
+  if (!photos || photos.length === 0) return null;
+  return (photos.find((p) => p.is_primary) || photos[0]).photo_url;
+};
+
+export default function MyVehiclesSection({ vehicles, onAddVehicle, onVehicleDeleted, navigation }: Props) {
   const { colors } = useTheme();
-  const [selectedVehicle, setSelectedVehicle] = useState<any>(null);
+  const [selected, setSelected] = useState<any>(null);
   const [showMenu, setShowMenu] = useState(false);
-  const [isVehicleDeleting, setIsVehicleDeleting] = useState(false);
   const { alertConfig, visible, hideAlert, showError, showSuccess, showWarning } = useAlert();
 
-  const handleMenuPress = (vehicle: any) => {
-    setSelectedVehicle(vehicle);
-    setShowMenu(true);
+  const go = (route: string) => {
+    setShowMenu(false);
+    navigation?.navigate(route, { selectedVehicle: selected });
   };
 
-  const handleMenuOption = (option: string) => {
+  const confirmDelete = () => {
     setShowMenu(false);
-    if (navigation) {
-      navigation.navigate(option, { selectedVehicle: selectedVehicle })
-    } else {
-      console.log(`Navigate to ${option} with vehicle:`, selectedVehicle?.id);
-    }
-  };
-
-  const handleDeleteVehicle = () => {
-    setShowMenu(false);
-    showWarning(
-      'Delete Vehicle',
-      `Are you sure you want to delete ${selectedVehicle?.brand} ${selectedVehicle?.model}? This action cannot be undone.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              setIsVehicleDeleting(true)
-              await deleteVehicle(selectedVehicle?.id)
-              onVehicleDeleted(selectedVehicle?.id);
-              hideAlert();
-              setTimeout(() => {
-                showSuccess('Vehicle Deleted', 'Your vehicle has been successfully removed.');
-              }, 500);
-            } catch (error: any) {
-              hideAlert();
-              setTimeout(() => {
-                const message = error.response?.data?.detail ||
-                  (error.code === 'NETWORK_ERROR' || !error.response
-                    ? 'Please check your internet connection and try again.'
-                    : 'Failed to delete vehicle. Please try again.');
-                showError('Delete Failed', message);
-              }, 500);
-            } finally {
-              setIsVehicleDeleting(false);
-            }
+    showWarning('Delete vehicle', `Delete ${selected?.brand} ${selected?.model}? This cannot be undone.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteVehicle(selected?.id);
+            onVehicleDeleted(selected?.id);
+            hideAlert();
+            setTimeout(() => showSuccess('Vehicle deleted', 'Your vehicle has been removed.'), 400);
+          } catch (error: any) {
+            hideAlert();
+            setTimeout(() => showError('Could not delete', getErrorMessage(error, 'Please try again.')), 400);
           }
-        }
-      ]
-    );
+        },
+      },
+    ]);
   };
 
-
-  const getVehicleIcon = (vehicle: any) => {
-    const type = vehicle.vehicle_type.toLowerCase();
-    if (type.includes('bike')) return '🏍️';
-    if (type.includes('scooter')) return '🛵';
-    if (type.includes('car')) return '🚗';
-    return '🛺';
-  };
-
-  const getPrimaryPhoto = (photos: any[]) => {
-    if (!photos || photos.length === 0) return null;
-    const primary = photos.find(photo => photo.is_primary);
-    return primary ? primary.photo_url : photos[0].photo_url;
-  };
-
-  if (vehicles.length === 0) return null;
+  const actions: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; danger?: boolean }[] = [
+    { icon: 'images-outline', label: 'Update photos', onPress: () => go('updatePhotos') },
+    { icon: 'calendar-outline', label: 'Set availability', onPress: () => go('SetVehicleAvailability') },
+    { icon: 'trash-outline', label: 'Delete vehicle', onPress: confirmDelete, danger: true },
+  ];
 
   return (
-    <View style={[styles.vehiclesSection, { backgroundColor: colors.surface }]}>
-      <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>My Vehicles</Text>
-        <TouchableOpacity onPress={onAddVehicle}>
-          <Text style={[styles.addVehicleText, { color: colors.primary }]}>+ Add Vehicle</Text>
-        </TouchableOpacity>
+    <View style={styles.wrap}>
+      <View style={styles.header}>
+        <AppText variant="heading">My vehicles</AppText>
+        <Pressable onPress={onAddVehicle} hitSlop={10} accessibilityRole="button">
+          <AppText variant="bodyStrong" color="primary">Add vehicle</AppText>
+        </Pressable>
       </View>
-      {vehicles.map((vehicle) => {
-        const primaryPhoto = getPrimaryPhoto(vehicle.photos);
-        return (
-          <View key={vehicle.id} style={[styles.vehicleItem, { borderBottomColor: colors.border }]}>
-            <View style={styles.vehicleImageContainer}>
-              {primaryPhoto ? (
-                <Image source={{ uri: primaryPhoto }} style={styles.vehicleImage} />
+
+      {vehicles.length === 0 ? (
+        <Pressable
+          onPress={onAddVehicle}
+          style={[styles.empty, { borderColor: colors.border, backgroundColor: colors.surface }]}
+          accessibilityRole="button"
+        >
+          <Ionicons name="add-circle-outline" size={28} color={colors.primary} />
+          <AppText variant="bodyStrong" style={styles.emptyTitle}>List your first vehicle</AppText>
+          <AppText variant="caption" color="textSecondary">Earn from it whenever you are not using it.</AppText>
+        </Pressable>
+      ) : (
+        vehicles.map((v) => {
+          const photo = primaryPhoto(v.photos);
+          return (
+            <View key={v.id} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {photo ? (
+                <Image source={{ uri: photo }} style={styles.image} />
               ) : (
-                <View style={styles.vehicleIconContainer}>
-                  <Text style={styles.vehicleEmoji}>{getVehicleIcon(vehicle)}</Text>
+                <View style={[styles.image, styles.imageFallback, { backgroundColor: colors.primarySoft }]}>
+                  <Ionicons name="car-sport" size={24} color={colors.primary} />
                 </View>
               )}
-            </View>
-            <View style={styles.vehicleDetails}>
-              <Text style={[styles.vehicleName, { color: colors.text }]}>{vehicle.brand} {vehicle.model}</Text>
-              {/* <Text style={[styles.vehicleLocation, { color: colors.textSecondary }]}>
-                📍 {vehicle.latitude.toFixed(4)}, {vehicle.longitude.toFixed(4)}
-              </Text> */}
-              <View style={styles.vehicleStatusContainer}>
-                <View style={[styles.statusDot, { backgroundColor: vehicle.available ? '#00C851' : '#ff4444' }]} />
-                <Text style={[styles.vehicleStatus, { color: colors.textSecondary }]}>{vehicle.available ? 'Available' : 'Not Available'}</Text>
+              <View style={styles.details}>
+                <AppText variant="bodyStrong" numberOfLines={1}>{v.brand} {v.model}</AppText>
+                <View style={styles.chip}>
+                  <StatusChip label={v.available ? 'Available' : 'Unavailable'} tone={v.available ? 'success' : 'neutral'} />
+                </View>
               </View>
+              <Pressable
+                onPress={() => { setSelected(v); setShowMenu(true); }}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={`Options for ${v.brand} ${v.model}`}
+              >
+                <Ionicons name="ellipsis-vertical" size={20} color={colors.textSecondary} />
+              </Pressable>
             </View>
-            <TouchableOpacity style={styles.vehicleMenu} onPress={() => handleMenuPress(vehicle)}>
-              <Text style={[styles.menuDots, { color: colors.textSecondary }]}>⋮</Text>
-            </TouchableOpacity>
-          </View>
-        );
-      })}
+          );
+        })
+      )}
 
-      <Modal
-        visible={showMenu}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowMenu(false)}
-      >
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setShowMenu(false)}
-        >
-          <View style={[styles.menuContainer, { backgroundColor: colors.surface }]}>
-            <TouchableOpacity style={[styles.menuItem, { borderBottomColor: colors.border }]} onPress={() => handleMenuOption('updatePhotos')}>
-              <Text style={[styles.menuText, { color: colors.text }]}>📷 Update Photos</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.menuItem, { borderBottomColor: colors.border }]} onPress={() => handleMenuOption('SetVehicleAvailability')}>
-              <Text style={[styles.menuText, { color: colors.text }]}>🔄 Set Availability</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.menuItem, { borderBottomColor: colors.border }]} onPress={() => handleMenuOption('EditVehicleDetails')}>
-              <Text style={[styles.menuText, { color: colors.text }]}>✏️ Edit Details</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.menuItem, { borderBottomColor: colors.border }]} onPress={() => handleDeleteVehicle()}>
-              <Text style={[styles.menuText, { color: colors.error }]}>🗑️ Delete Vehicle</Text>
-            </TouchableOpacity>
+      <Modal visible={showMenu} transparent animationType="fade" onRequestClose={() => setShowMenu(false)}>
+        <Pressable style={styles.overlay} onPress={() => setShowMenu(false)}>
+          <View style={[styles.menu, { backgroundColor: colors.surface }]}>
+            {actions.map((a, i) => (
+              <Pressable
+                key={a.label}
+                onPress={a.onPress}
+                style={[styles.menuItem, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}
+              >
+                <Ionicons name={a.icon} size={20} color={a.danger ? colors.error : colors.text} />
+                <AppText variant="bodyStrong" color={a.danger ? 'error' : 'text'} style={styles.menuText}>{a.label}</AppText>
+              </Pressable>
+            ))}
           </View>
-        </TouchableOpacity>
+        </Pressable>
       </Modal>
 
       {alertConfig && (
@@ -168,122 +143,17 @@ export default function MyVehiclesSection({ vehicles, onAddVehicle, onVehicleDel
 }
 
 const styles = StyleSheet.create({
-  vehiclesSection: {
-    backgroundColor: '#fff',
-    marginBottom: 10,
-    paddingVertical: 15,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    marginBottom: 15,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-  },
-  addVehicleText: {
-    fontSize: 14,
-    color: '#1F5EFF',
-    fontWeight: '500',
-  },
-  vehicleItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  vehicleImageContainer: {
-    width: 50,
-    height: 50,
-    borderRadius: 8,
-    marginRight: 12,
-    overflow: 'hidden',
-  },
-  vehicleImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 8,
-  },
-  vehicleIconContainer: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#f8f9fa',
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  vehicleEmoji: {
-    fontSize: 24,
-  },
-  vehicleDetails: {
-    flex: 1,
-  },
-  vehicleName: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#333',
-    marginBottom: 2,
-  },
-  vehicleLocation: {
-    fontSize: 12,
-    color: '#666',
-    marginBottom: 4,
-  },
-  vehicleStatusContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginRight: 6,
-  },
-  vehicleStatus: {
-    fontSize: 12,
-    color: '#666',
-  },
-  vehicleMenu: {
-    padding: 8,
-  },
-  menuDots: {
-    fontSize: 16,
-    color: '#999',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  menuContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    minWidth: 200,
-    paddingVertical: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  menuItem: {
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  menuText: {
-    fontSize: 16,
-    color: '#333',
-  },
-  deleteText: {
-    color: '#ff4444',
-  },
+  wrap: { paddingHorizontal: 20, paddingTop: 20 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  empty: { alignItems: 'center', padding: 24, borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed' },
+  emptyTitle: { marginTop: 8 },
+  card: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: radius.lg, borderWidth: 1, marginBottom: 10 },
+  image: { width: 60, height: 60, borderRadius: 14 },
+  imageFallback: { alignItems: 'center', justifyContent: 'center' },
+  details: { flex: 1, marginLeft: 12 },
+  chip: { marginTop: 6 },
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center' },
+  menu: { borderRadius: radius.lg, minWidth: 240, overflow: 'hidden' },
+  menuItem: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16 },
+  menuText: { marginLeft: 12 },
 });
