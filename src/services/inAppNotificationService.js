@@ -18,7 +18,6 @@ class InAppNotificationService {
       // Set up real-time subscription for new notifications
       this.setupRealtimeSubscription();
       
-      console.log('In-app notification service initialized');
       return true;
     } catch (error) {
       console.error('Failed to initialize in-app notifications:', error);
@@ -42,7 +41,6 @@ class InAppNotificationService {
           filter: `user_id=eq.${this.userId}`
         },
         (payload) => {
-          console.log('New notification received:', payload.new);
           this.handleNewNotification(payload.new);
         }
       )
@@ -69,7 +67,6 @@ class InAppNotificationService {
   // Show in-app notification (you can customize this)
   showInAppNotification(notification) {
     // This could trigger a toast, modal, or banner
-    console.log('📱 New Notification:', notification.title, notification.body);
     
     // You can integrate with a toast library or custom notification component
     this.notifyListeners('show_notification', {
@@ -165,7 +162,6 @@ class InAppNotificationService {
         });
 
       if (error) throw error;
-      console.log('Notification sent successfully');
       
     } catch (error) {
       console.error('Error sending notification:', error);

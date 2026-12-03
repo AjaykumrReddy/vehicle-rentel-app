@@ -84,7 +84,6 @@ export default function CalendarPicker({ availabilitySlots, onDateTimeSelect, se
     const hours = getAvailableHours(date.date);
     
     if (hours.length === 0) {
-      console.log('No hours available for this date');
       return;
     }
 

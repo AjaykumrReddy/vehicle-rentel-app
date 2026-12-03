@@ -17,5 +17,4 @@ export const createTestBooking = () => ({
 });
 
 export const logPaymentFlow = (step, data) => {
-  console.log(`[Payment Flow] ${step}:`, data);
 };

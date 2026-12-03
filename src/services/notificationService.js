@@ -27,14 +27,12 @@ class NotificationService {
       // Request permissions
       const permission = await this.requestPermissions();
       if (!permission) {
-        console.log('Notification permissions denied');
         return false;
       }
 
       // Get push token
       const token = await this.getPushToken();
       if (!token) {
-        console.log('Failed to get push token');
         return false;
       }
 
@@ -44,7 +42,6 @@ class NotificationService {
       // Set up listeners
       this.setupNotificationListeners();
 
-      console.log('Notification service initialized successfully');
       return true;
     } catch (error) {
       console.error('Failed to initialize notifications:', error);
@@ -70,7 +67,6 @@ class NotificationService {
 
         return true;
       } else {
-        console.log('Must use physical device for Push Notifications');
         return false;
       }
     } catch (error) {
@@ -83,7 +79,6 @@ class NotificationService {
   async getPushToken() {
     try {
       if (!Device.isDevice) {
-        console.log('Must use physical device for push notifications');
         return null;
       }
 
@@ -114,7 +109,6 @@ class NotificationService {
         });
 
       if (error) throw error;
-      console.log('Push token saved successfully');
     } catch (error) {
       console.error('Error saving push token:', error);
     }
@@ -124,13 +118,11 @@ class NotificationService {
   setupNotificationListeners() {
     // Listener for notifications received while app is foregrounded
     this.notificationListener = Notifications.addNotificationReceivedListener(notification => {
-      console.log('Notification received:', notification);
       this.handleNotificationReceived(notification);
     });
 
     // Listener for when user taps on notification
     this.responseListener = Notifications.addNotificationResponseReceivedListener(response => {
-      console.log('Notification response:', response);
       this.handleNotificationResponse(response);
     });
   }
@@ -148,7 +140,6 @@ class NotificationService {
         this.handleBookingStatus(data);
         break;
       default:
-        console.log('Unknown notification type:', data?.type);
     }
   }
 
@@ -172,24 +163,20 @@ class NotificationService {
   // Handle booking request notification
   handleBookingRequest(data) {
     // Update local state, show in-app notification, etc.
-    console.log('New booking request:', data);
   }
 
   // Handle booking status notification
   handleBookingStatus(data) {
     // Update booking status in local state
-    console.log('Booking status update:', data);
   }
 
   // Navigation helpers (to be implemented with your navigation)
   navigateToOwnerDashboard(bookingId) {
     // Implement navigation to owner dashboard
-    console.log('Navigate to owner dashboard for booking:', bookingId);
   }
 
   navigateToBookingDetails(bookingId) {
     // Implement navigation to booking details
-    console.log('Navigate to booking details:', bookingId);
   }
 
   // Send notification (for testing)

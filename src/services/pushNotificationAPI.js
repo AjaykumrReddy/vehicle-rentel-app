@@ -24,7 +24,6 @@ class PushNotificationAPI {
       });
 
       const result = await response.json();
-      console.log('Push notification sent:', result);
       return result;
     } catch (error) {
       console.error('Error sending push notification:', error);
@@ -43,7 +42,6 @@ class PushNotificationAPI {
         .single();
 
       if (tokenError || !tokenData?.push_token) {
-        console.log('No push token found for owner:', vehicleOwnerId);
         return;
       }
 
@@ -110,7 +108,6 @@ class PushNotificationAPI {
         .single();
 
       if (tokenError || !tokenData?.push_token) {
-        console.log('No push token found for customer:', booking.customer_id);
         return;
       }
 

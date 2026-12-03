@@ -64,16 +64,12 @@ export const registerVehicle = async (vehicleData: VehicleData, ownerId: string)
 
 export const uploadVehiclePhotos = async (vehicleId: string, files: any[]) => {
   try {
-    console.log('Starting photo upload for vehicle:', vehicleId);
-    console.log('Files to upload:', files.length);
     
     const token = await getAuthToken();
-    console.log('Token retrieved:', token ? 'Yes' : 'No');
     
     const formData = new FormData();
     
     files.forEach((file, index) => {
-      console.log(`Adding file ${index}:`, { uri: file.uri, type: file.type, name: file.name });
       formData.append('files', {
         uri: file.uri,
         type: file.type || 'image/jpeg',
@@ -91,7 +87,6 @@ export const uploadVehiclePhotos = async (vehicleId: string, files: any[]) => {
       timeout: 30000, // 30 seconds timeout
     });
     
-    console.log('Photo upload response:', response.data);
     return response.data;
   } catch (error: any) {
     console.error('Photo upload error details:', {
@@ -112,7 +107,6 @@ export const deleteVehicle = async (vehicleId: string) => {
     const response = await api.delete(`/vehicles/${vehicleId}`, {
       headers: { 'Authorization': `Bearer ${token}` },
     });
-    console.log('Delete vehicle response:', response.data);
     return response.data;
   } catch (error) {
     console.error('Delete vehicle error:', error);
@@ -127,7 +121,6 @@ export const setVehicleAvailabilitySlots = async (vehicleId: string,payload: any
     const response = await api.post(`/vehicles/${vehicleId}/availability_slots`, payload, {
       headers: { 'Authorization': `Bearer ${token}` },
     });
-    console.log('Set vehicle availability slots response:', vehicleId);
     return response.data;
   } catch (error) {
     console.error('Set vehicle availability slots error:', error);
@@ -140,7 +133,6 @@ export const setVehicleAvailabilitySlots = async (vehicleId: string,payload: any
 export const getVehicleAvailabilitySlots = async (vehicleId: string) => {
   try{
     const response = await api.get(`/vehicles/${vehicleId}/availability_slots`);
-    console.log('Get vehicle availability slots response:', response.data);
     return response.data;
   }catch(error){
     console.error('Get vehicle availability slots error:', error);
@@ -155,7 +147,6 @@ export const deleteVehicleAvailabilitySlot = async (vehicleId: string, slotId: s
     const response = await api.delete(`/vehicles/${vehicleId}/availability_slots/${slotId}`,{
       headers: { 'Authorization': `Bearer ${token}` },
     });
-    console.log('Delete vehicle availability slot response:', response.data);
     return response.data;
   }catch(error){
     console.error('Delete vehicle availability slot error:', error);

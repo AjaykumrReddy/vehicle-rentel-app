@@ -37,7 +37,6 @@ class ErrorLogger {
     userAction: string;
   }) {
     try {
-      console.log('Logging error:', error)
       const userData = await getUserData();
       
       const errorLog: ErrorLog = {
@@ -105,7 +104,6 @@ class ErrorLogger {
     try {
       this.isUploading = true;
       const errorsToUpload = [...this.errorQueue];
-      console.log('Uploading errors:', errorsToUpload);
       await api.post('/errors/log-batch', errorsToUpload);
       
       // Clear uploaded errors from both RAM and storage

@@ -24,7 +24,6 @@ export const NotificationProvider = ({ children }) => {
   const initializeNotifications = async (userId) => {
     try {
       if (!userId) {
-        console.log('No user ID provided for notification initialization');
         return false;
       }
 
@@ -37,7 +36,6 @@ export const NotificationProvider = ({ children }) => {
         // Load existing notifications
         await loadNotifications(userId);
         
-        console.log('Notifications initialized successfully');
         return true;
       }
       return false;

@@ -21,7 +21,6 @@ export const InAppNotificationProvider = ({ children }) => {
   const initializeNotifications = async (userId) => {
     try {
       if (!userId) {
-        console.log('No user ID provided for notification initialization');
         return false;
       }
 
@@ -53,7 +52,6 @@ export const InAppNotificationProvider = ({ children }) => {
           }
         });
 
-        console.log('In-app notifications initialized successfully');
         return true;
       }
       return false;
