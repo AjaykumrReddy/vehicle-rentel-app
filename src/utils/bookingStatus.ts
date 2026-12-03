@@ -4,6 +4,7 @@ export interface BookingLike {
   status?: string;
   payment_status?: string;
   start_time?: string;
+  end_time?: string;
 }
 
 export interface BookingState {
@@ -33,6 +34,9 @@ export function getBookingState(b: BookingLike): BookingState {
       }
       return { ...base, label: 'Pay to confirm', tone: 'warning', message: 'The owner accepted. Pay now to lock in your trip.', needsPayment: true, canCancel: true };
     case 'ACTIVE':
+      if (b.end_time && new Date(b.end_time) < new Date()) {
+        return { ...base, label: 'Overdue', tone: 'danger', message: 'Your return time has passed. Return the vehicle to the owner now.', canChat: true };
+      }
       return { ...base, label: 'In progress', tone: 'info', message: 'Your trip is under way. Return the vehicle on time.', canChat: true };
     case 'COMPLETED':
       return { ...base, label: 'Completed', tone: 'neutral', message: 'This trip is finished. Thanks for riding with Redi Rental.', canChat: true };

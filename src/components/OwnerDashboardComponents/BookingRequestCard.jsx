@@ -14,6 +14,7 @@ export default function BookingRequestCard({ item, onAccept, onReject, onChat, o
   const { colors } = useTheme();
   const status = (item.status || '').toUpperCase();
   const inProgress = status === 'ACTIVE';
+  const overdue = inProgress && item.end_time && new Date(item.end_time) < new Date();
   const paid = (item.payment_status || '').toUpperCase() === 'PAID';
 
   return (
@@ -26,7 +27,7 @@ export default function BookingRequestCard({ item, onAccept, onReject, onChat, o
             {item.vehicle?.license_plate ? `${item.vehicle.license_plate} · ` : ''}{item.customer?.name || 'Renter'}
           </AppText>
         </View>
-        <StatusChip label={inProgress ? 'In progress' : active ? 'Confirmed' : 'Needs reply'} tone={inProgress ? 'info' : active ? 'success' : 'warning'} />
+        <StatusChip label={overdue ? 'Overdue' : inProgress ? 'In progress' : active ? 'Confirmed' : 'Needs reply'} tone={overdue ? 'danger' : inProgress ? 'info' : active ? 'success' : 'warning'} />
       </View>
 
       <View style={[styles.times, { backgroundColor: colors.inputBg }]}>

@@ -108,6 +108,9 @@ export default function BookingDetailsScreen({ route, navigation }) {
             <StatusChip label={state.label} tone={state.tone} />
           </View>
           {state.message ? <AppText color="textSecondary" style={styles.statusMsg}>{state.message}</AppText> : null}
+          {booking.status?.toUpperCase() === 'CANCELLED' && booking.cancellation_reason ? (
+            <AppText variant="caption" color="textSecondary" style={styles.statusMsg}>Reason: {booking.cancellation_reason}</AppText>
+          ) : null}
         </View>
 
         {booking.pickup_code ? (
