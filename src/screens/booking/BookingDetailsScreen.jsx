@@ -3,7 +3,7 @@ import { View, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
-import { cancelBooking } from '../../api/bookingService';
+import { cancelBooking, getBookingDetails } from '../../api/bookingService';
 import { useAlert } from '../../hooks/useAlert';
 import { getErrorMessage } from '../../utils/errors';
 import { getBookingState } from '../../utils/bookingStatus';
@@ -28,10 +28,23 @@ function Line({ label, value, strong }) {
 }
 
 export default function BookingDetailsScreen({ route, navigation }) {
-  const { booking } = route.params;
+  const { booking: routeBooking } = route.params;
+  const [detail, setDetail] = React.useState(null);
+  const booking = { ...routeBooking, ...(detail || {}) };
   const { colors } = useTheme();
   const { alertConfig, visible, hideAlert, showWarning, showError, showSuccess } = useAlert();
   const [cancelling, setCancelling] = React.useState(false);
+
+  // Fresh copy from the server: status, pickup code and deposit may have changed since the list loaded
+  React.useEffect(() => {
+    (async () => {
+      try {
+        setDetail(await getBookingDetails(routeBooking.booking_id || routeBooking.id));
+      } catch {
+        // The list copy is still shown
+      }
+    })();
+  }, []);
 
   const vehicle = booking.vehicle || {};
   const state = getBookingState(booking);
@@ -91,6 +104,16 @@ export default function BookingDetailsScreen({ route, navigation }) {
           {state.message ? <AppText color="textSecondary" style={styles.statusMsg}>{state.message}</AppText> : null}
         </View>
 
+        {booking.pickup_code ? (
+          <View style={[styles.card, styles.codeCard, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}>
+            <AppText variant="label" color="primary">Pickup code</AppText>
+            <AppText style={[styles.code, { color: colors.primary }]} accessibilityLabel={`Pickup code ${booking.pickup_code.split('').join(' ')}`}>
+              {booking.pickup_code.split('').join(' ')}
+            </AppText>
+            <AppText variant="caption" color="textSecondary" style={styles.codeHint}>Tell the owner this code when you collect the vehicle. Do not share it before then.</AppText>
+          </View>
+        ) : null}
+
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <AppText variant="label" color="textSecondary" style={styles.cardTitle}>Trip</AppText>
           <View style={styles.tripRow}>
@@ -115,6 +138,12 @@ export default function BookingDetailsScreen({ route, navigation }) {
           <AppText variant="label" color="textSecondary" style={styles.cardTitle}>Payment</AppText>
           <Line label="Total" value={formatINR(booking.total_amount)} strong />
           <Line label="Status" value={formatStatus(booking.payment_status)} />
+          {booking.status?.toUpperCase() === 'COMPLETED' && booking.deposit_status && booking.deposit_status !== 'none' ? (
+            <Line
+              label="Security deposit"
+              value={booking.deposit_status === 'released' ? 'Refunded' : booking.deposit_status === 'withheld' ? 'Kept by owner' : 'Held'}
+            />
+          ) : null}
         </View>
       </ScrollView>
 
@@ -147,4 +176,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   footer: { padding: 16, gap: 8, borderTopWidth: 1 },
   cancel: { minHeight: 44 },
+  codeCard: { alignItems: 'center', borderWidth: 1.5 },
+  code: { fontSize: 40, lineHeight: 52, fontWeight: '800', letterSpacing: 6, marginVertical: 6 },
+  codeHint: { textAlign: 'center' },
 });

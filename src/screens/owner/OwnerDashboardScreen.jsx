@@ -17,6 +17,7 @@ import TextField from '../../components/ui/TextField';
 import EmptyState from '../../components/ui/EmptyState';
 import Skeleton from '../../components/ui/Skeleton';
 import { useAlert } from '../../hooks/useAlert';
+import { formatINR } from '../../utils/format';
 import { radius } from '../../theme/tokens';
 
 const EMPTY = {
@@ -40,6 +41,14 @@ export default function OwnerDashboardScreen({ navigation }) {
   const [selectedVehicle, setSelectedVehicle] = useState(null);
   const [editRates, setEditRates] = useState({ hourly: '', daily: '' });
   const [rateError, setRateError] = useState('');
+  const [startFor, setStartFor] = useState(null);
+  const [pickupCode, setPickupCode] = useState('');
+  const [startError, setStartError] = useState('');
+  const [completeFor, setCompleteFor] = useState(null);
+  const [keepDeposit, setKeepDeposit] = useState(false);
+  const [depositNote, setDepositNote] = useState('');
+  const [completeError, setCompleteError] = useState('');
+  const [tripBusy, setTripBusy] = useState(false);
 
   const tabs = [
     { id: 0, title: 'Requests', count: bookingRequests.length },
@@ -131,6 +140,38 @@ export default function OwnerDashboardScreen({ navigation }) {
     }
   };
 
+  const openStart = (booking) => { setStartFor(booking); setPickupCode(''); setStartError(''); };
+  const openComplete = (booking) => { setCompleteFor(booking); setKeepDeposit(false); setDepositNote(''); setCompleteError(''); };
+
+  const submitStart = async () => {
+    if (pickupCode.length !== 4) { setStartError('Enter the 4-digit code from the renter.'); return; }
+    setTripBusy(true);
+    const result = await OwnerService.startTrip(startFor.id, pickupCode);
+    setTripBusy(false);
+    if (!result.success) { setStartError(result.error); return; }
+    setActiveBookings((prev) => prev.map((b) => (b.id === startFor.id ? { ...b, status: 'ACTIVE' } : b)));
+    setStartFor(null);
+    showSuccess('Trip started', 'The renter can now take the vehicle.');
+  };
+
+  const submitComplete = async () => {
+    setTripBusy(true);
+    const result = await OwnerService.completeTrip(completeFor.id, !keepDeposit, depositNote);
+    setTripBusy(false);
+    if (!result.success) { setCompleteError(result.error); return; }
+    const { deposit_status: deposit, late_minutes: late } = result.data || {};
+    setActiveBookings((prev) => prev.filter((b) => b.id !== completeFor.id));
+    setCompleteFor(null);
+    loadDashboardData();
+    showSuccess(
+      'Trip completed',
+      [
+        deposit === 'released' ? 'The security deposit is being refunded to the renter.' : deposit === 'withheld' ? 'You kept the security deposit.' : '',
+        late > 0 ? `The vehicle came back ${late >= 60 ? `${Math.floor(late / 60)}h ${late % 60}m` : `${late} min`} late.` : '',
+      ].filter(Boolean).join(' ') || 'Thanks for hosting.'
+    );
+  };
+
   const handleTabPress = (i) => { setActiveTab(i); pagerRef.current?.setPage(i); };
   const handleChatPress = (booking) => navigation.navigate('Chat', { booking });
 
@@ -165,7 +206,7 @@ export default function OwnerDashboardScreen({ navigation }) {
           />
         );
       }
-      if (i === 1) return <ActiveBookingCard item={item} onChat={handleChatPress} />;
+      if (i === 1) return <ActiveBookingCard item={item} onChat={handleChatPress} onStart={openStart} onComplete={openComplete} />;
       return <VehicleCard item={item} onToggleAvailability={toggleVehicleAvailability} onEditRates={handleEditVehicle} />;
     };
 
@@ -218,6 +259,73 @@ export default function OwnerDashboardScreen({ navigation }) {
         </KeyboardAvoidingView>
       </Modal>
 
+      <Modal visible={!!startFor} animationType="fade" transparent onRequestClose={() => setStartFor(null)}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+          <Pressable style={styles.overlay} onPress={() => setStartFor(null)}>
+            <Pressable style={[styles.sheet, { backgroundColor: colors.surface }]} onPress={() => {}}>
+              <AppText variant="heading" style={styles.sheetTitle}>Start trip</AppText>
+              <AppText color="textSecondary" style={styles.sheetText}>
+                Ask the renter for the 4-digit pickup code shown in their booking, then hand over the vehicle.
+              </AppText>
+              <TextField
+                label="Pickup code"
+                value={pickupCode}
+                keyboardType="number-pad"
+                maxLength={4}
+                placeholder="0000"
+                onChangeText={(t) => { setPickupCode(t.replace(/\D/g, '')); setStartError(''); }}
+                error={startError}
+              />
+              <View style={styles.sheetButtons}>
+                <Button title="Cancel" variant="secondary" onPress={() => setStartFor(null)} style={styles.flex} />
+                <Button title="Start trip" onPress={submitStart} loading={tripBusy} style={styles.flex} />
+              </View>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal visible={!!completeFor} animationType="fade" transparent onRequestClose={() => setCompleteFor(null)}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+          <Pressable style={styles.overlay} onPress={() => setCompleteFor(null)}>
+            <Pressable style={[styles.sheet, { backgroundColor: colors.surface }]} onPress={() => {}}>
+              <AppText variant="heading" style={styles.sheetTitle}>Complete trip</AppText>
+              <AppText color="textSecondary" style={styles.sheetText}>
+                Check the vehicle is back and in good condition.
+                {completeFor && Number(completeFor.security_deposit) > 0 ? ` The renter paid a ${formatINR(completeFor.security_deposit)} security deposit.` : ''}
+              </AppText>
+              {completeFor && Number(completeFor.security_deposit) > 0 ? (
+                <>
+                  {[{ keep: false, title: 'Release the deposit', sub: 'Refund it to the renter' }, { keep: true, title: 'Keep the deposit', sub: 'For damage or a problem. You must explain why.' }].map((o) => {
+                    const on = keepDeposit === o.keep;
+                    return (
+                      <Pressable
+                        key={o.title}
+                        onPress={() => { setKeepDeposit(o.keep); setCompleteError(''); }}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: on }}
+                        style={[styles.option, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primarySoft : colors.surface }]}
+                      >
+                        <AppText variant="bodyStrong">{o.title}</AppText>
+                        <AppText variant="caption" color="textSecondary">{o.sub}</AppText>
+                      </Pressable>
+                    );
+                  })}
+                  {keepDeposit ? (
+                    <TextField label="Reason" value={depositNote} onChangeText={(t) => { setDepositNote(t); setCompleteError(''); }} placeholder="What happened?" multiline />
+                  ) : null}
+                </>
+              ) : null}
+              {completeError ? <AppText variant="caption" color="error" style={styles.sheetText}>{completeError}</AppText> : null}
+              <View style={styles.sheetButtons}>
+                <Button title="Cancel" variant="secondary" onPress={() => setCompleteFor(null)} style={styles.flex} />
+                <Button title="Complete" onPress={submitComplete} loading={tripBusy} style={styles.flex} />
+              </View>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
+
       {alertConfig && (
         <CustomAlert visible={visible} title={alertConfig.title} message={alertConfig.message} buttons={alertConfig.buttons} type={alertConfig.type} onClose={hideAlert} />
       )}
@@ -234,6 +342,8 @@ const styles = StyleSheet.create({
   listContainer: { padding: 16, paddingTop: 4 },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
   sheet: { borderRadius: radius.xl, padding: 20 },
-  sheetTitle: { marginBottom: 16 },
+  sheetTitle: { marginBottom: 8 },
+  sheetText: { marginBottom: 14 },
+  option: { borderWidth: 1.5, borderRadius: radius.md, padding: 12, marginBottom: 10 },
   sheetButtons: { flexDirection: 'row', gap: 12, marginTop: 4 },
 });

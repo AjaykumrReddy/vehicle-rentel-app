@@ -10,8 +10,11 @@ import { formatDateTime, formatDuration, formatINR, hoursBetween } from '../../u
 import { radius } from '../../theme/tokens';
 
 /** Used for both pending requests (with Accept/Reject) and confirmed bookings (chat only). */
-export default function BookingRequestCard({ item, onAccept, onReject, onChat, active = false }) {
+export default function BookingRequestCard({ item, onAccept, onReject, onChat, onStart, onComplete, active = false }) {
   const { colors } = useTheme();
+  const status = (item.status || '').toUpperCase();
+  const inProgress = status === 'ACTIVE';
+  const paid = (item.payment_status || '').toUpperCase() === 'PAID';
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -23,7 +26,7 @@ export default function BookingRequestCard({ item, onAccept, onReject, onChat, a
             {item.vehicle?.license_plate ? `${item.vehicle.license_plate} · ` : ''}{item.customer?.name || 'Renter'}
           </AppText>
         </View>
-        <StatusChip label={active ? 'Confirmed' : 'Needs reply'} tone={active ? 'success' : 'warning'} />
+        <StatusChip label={inProgress ? 'In progress' : active ? 'Confirmed' : 'Needs reply'} tone={inProgress ? 'info' : active ? 'success' : 'warning'} />
       </View>
 
       <View style={[styles.times, { backgroundColor: colors.inputBg }]}>
@@ -52,6 +55,12 @@ export default function BookingRequestCard({ item, onAccept, onReject, onChat, a
         >
           <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.primary} />
         </Pressable>
+        {active && inProgress ? (
+          <Button title="Complete trip" onPress={() => onComplete && onComplete(item)} style={styles.btn} />
+        ) : null}
+        {active && !inProgress && paid ? (
+          <Button title="Start trip" onPress={() => onStart && onStart(item)} style={styles.btn} />
+        ) : null}
         {!active ? (
           <>
             <Button title="Reject" variant="secondary" onPress={() => onReject(item.booking_id)} style={styles.btn} />

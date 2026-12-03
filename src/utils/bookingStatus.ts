@@ -29,13 +29,13 @@ export function getBookingState(b: BookingLike): BookingState {
       return { ...base, label: 'Awaiting owner', tone: 'warning', message: 'Waiting for the owner to accept your request.', canCancel: true };
     case 'CONFIRMED':
       if (paid) {
-        return { ...base, label: 'Confirmed', tone: 'success', message: 'You are all set. Head to the pickup point on time.', canChat: true, canCancel: notStarted };
+        return { ...base, label: 'Confirmed', tone: 'success', message: 'You are all set. Show your pickup code to the owner when you collect the vehicle.', canChat: true, canCancel: notStarted };
       }
       return { ...base, label: 'Pay to confirm', tone: 'warning', message: 'The owner accepted. Pay now to lock in your trip.', needsPayment: true, canCancel: true };
     case 'ACTIVE':
-      return { ...base, label: 'In progress', tone: 'info', message: 'Your trip is under way.', canChat: true };
+      return { ...base, label: 'In progress', tone: 'info', message: 'Your trip is under way. Return the vehicle on time.', canChat: true };
     case 'COMPLETED':
-      return { ...base, label: 'Completed', tone: 'neutral', message: 'This trip is finished.', canChat: true };
+      return { ...base, label: 'Completed', tone: 'neutral', message: 'This trip is finished. Thanks for riding with Redi Rental.', canChat: true };
     case 'CANCELLED':
       return { ...base, label: 'Cancelled', tone: 'danger', message: refunded ? 'Cancelled. Your refund has been started.' : 'This booking was cancelled.' };
     case 'REJECTED':

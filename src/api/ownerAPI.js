@@ -1,16 +1,21 @@
-import { apiClient } from './client';
+import api from './axios';
 
+// Uses the shared axios instance so failed requests throw (and carry the server's error message).
 export const ownerAPI = {
-  getPendingBookings: () => apiClient.get('/owner/bookings/pending'),
-  getActiveBookings: () => apiClient.get('/owner/bookings/active'),
-  getVehicles: () => apiClient.get('/owner/vehicles'),
-  getEarnings: () => apiClient.get('/owner/earnings'),
+  getPendingBookings: () => api.get('/owner/bookings/pending'),
+  getActiveBookings: () => api.get('/owner/bookings/active'),
+  getVehicles: () => api.get('/owner/vehicles'),
+  getEarnings: () => api.get('/owner/earnings', { params: { period: 'month' } }),
   updateBookingStatus: (bookingId, action) => {
     const status = action === 'accept' ? 'CONFIRMED' : 'REJECTED';
-    return apiClient.put(`/owner/bookings/${bookingId}/status`, { status });
+    return api.put(`/owner/bookings/${bookingId}/status`, { status });
   },
-  updateVehicleAvailability: (vehicleId, isAvailable) => 
-    apiClient.put(`/owner/vehicles/${vehicleId}/availability`, { is_available: isAvailable }),
-  updateVehicleRates: (vehicleId, hourlyRate, dailyRate) => 
-    apiClient.put(`/owner/vehicles/${vehicleId}/rates`, { hourly_rate: hourlyRate, daily_rate: dailyRate })
+  startTrip: (bookingId, pickupCode) =>
+    api.patch(`/owner/bookings/${bookingId}/start`, { pickup_code: pickupCode }),
+  completeTrip: (bookingId, releaseDeposit, note) =>
+    api.patch(`/owner/bookings/${bookingId}/complete`, { release_deposit: releaseDeposit, note: note || null }),
+  updateVehicleAvailability: (vehicleId, isAvailable) =>
+    api.put(`/owner/vehicles/${vehicleId}/availability`, { is_available: isAvailable }),
+  updateVehicleRates: (vehicleId, hourlyRate, dailyRate) =>
+    api.put(`/owner/vehicles/${vehicleId}/rates`, { hourly_rate: hourlyRate, daily_rate: dailyRate }),
 };

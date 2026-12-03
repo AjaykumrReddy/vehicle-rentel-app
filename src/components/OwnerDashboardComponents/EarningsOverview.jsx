@@ -16,11 +16,14 @@ export default function EarningsOverview({ earnings }) {
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View style={[styles.hero, { backgroundColor: colors.primary }]}>
-        <AppText variant="caption" color="onPrimary" style={styles.heroLabel}>This month</AppText>
+        <AppText variant="caption" color="onPrimary" style={styles.heroLabel}>Last 30 days</AppText>
         <AppText variant="display" color="onPrimary">{formatINR(earnings.thisMonth)}</AppText>
+        <AppText variant="caption" color="onPrimary" style={styles.heroLabel}>
+          {earnings.trips || 0} completed {earnings.trips === 1 ? 'trip' : 'trips'} in the last 30 days
+        </AppText>
       </View>
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <AppText variant="caption" color="textSecondary">Today</AppText>
+        <AppText variant="caption" color="textSecondary">Today · completed trips only</AppText>
         <AppText variant="title">{formatINR(earnings.today)}</AppText>
       </View>
     </ScrollView>
