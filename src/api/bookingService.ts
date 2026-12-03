@@ -1,4 +1,5 @@
 import api from "./axios";
+import { Config } from "../config";
 import { getAuthToken } from "../utils/storage";
 
 
@@ -27,7 +28,7 @@ export const getUserBookings = async (options: GetBookingsOptions = {}) => {
     const response = await api.get('/bookings/', {
       params,
       headers: { 'Authorization': `Bearer ${token}` },
-      timeout: 10000
+      timeout: Config.API_TIMEOUT
     });
 
     // Handle nested response structure: response.data.data.bookings
@@ -51,7 +52,7 @@ export const cancelBooking = async (bookingId: string) => {
     const token = await getAuthToken();
     const response = await api.put(`/bookings/${bookingId}/cancel`, {}, {
       headers: { 'Authorization': `Bearer ${token}` },
-      timeout: 10000
+      timeout: Config.API_TIMEOUT
     });
     return response.data;
   } catch (error) {
@@ -66,7 +67,7 @@ export const createVehicleBooking = async (bookingData: any) => {
     const token = await getAuthToken();
     const response = await api.post('/bookings/', bookingData, {
       headers: { 'Authorization': `Bearer ${token}` },
-      timeout: 15000
+      timeout: Config.API_TIMEOUT
     });
     console.log('Booking response:', response.data);
     
@@ -83,7 +84,7 @@ export const getBookingDetails = async (bookingId: string) => {
     const token = await getAuthToken();
     const response = await api.get(`/bookings/${bookingId}`, {
       headers: { 'Authorization': `Bearer ${token}` },
-      timeout: 10000
+      timeout: Config.API_TIMEOUT
     });
     return response.data;
   } catch (error) {

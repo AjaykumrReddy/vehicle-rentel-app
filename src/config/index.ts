@@ -2,8 +2,8 @@ import { createClient } from '@supabase/supabase-js';
 
 // App Configuration
 export const Config = {
-  API_BASE_URL: 'https://a07d-183-82-127-96.ngrok-free.app',
-  API_TIMEOUT: 10000,
+  API_BASE_URL: 'https://vehicle-rental-backend-bsb3.onrender.com',
+  API_TIMEOUT: 60000, // Render free tier can take ~60s to wake from sleep
   GOOGLE_PLACES_API_KEY: 'AIzaSyDLIWxcRrgqOIpdv4gdniNhOn_PqlhfmWc'
 };
 
