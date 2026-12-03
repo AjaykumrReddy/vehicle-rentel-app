@@ -50,7 +50,7 @@ export const getUserBookings = async (options: GetBookingsOptions = {}) => {
 export const cancelBooking = async (bookingId: string) => {
   try {
     const token = await getAuthToken();
-    const response = await api.put(`/bookings/${bookingId}/cancel`, {}, {
+    const response = await api.patch(`/bookings/${bookingId}/cancel`, {}, {
       headers: { 'Authorization': `Bearer ${token}` },
       timeout: Config.API_TIMEOUT
     });

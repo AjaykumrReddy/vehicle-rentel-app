@@ -14,7 +14,9 @@ import PagerView from 'react-native-pager-view';
 import { useTheme } from '../../contexts/ThemeContext';
 import BookingCard from '../../components/BookingComponents/BookingCard';
 import BookingFilters from '../../components/BookingComponents/BookingFilters';
-import { getUserBookings } from '../../api/bookingService';
+import { getUserBookings, cancelBooking } from '../../api/bookingService';
+import { useAlert } from '../../hooks/useAlert';
+import CustomAlert from '../../components/CommonComponents/CustomAlert';
 
 export default function MyBookingsScreen({ navigation }) {
   const { colors } = useTheme();
@@ -23,6 +25,7 @@ export default function MyBookingsScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [activeFilter, setActiveFilter] = useState(0);
   const pagerRef = useRef(null);
+  const { alertConfig, visible, hideAlert, showWarning, showError, showSuccess } = useAlert();
 
   const filters = [
     { key: 0, label: 'All', count: bookings?.length || 0 },
@@ -85,19 +88,38 @@ export default function MyBookingsScreen({ navigation }) {
     navigation.navigate('Payment', { booking });
   };
 
-  const handleCancelBooking = async (bookingId) => {
+  const handleCancelBooking = (bookingId) => {
+    showWarning(
+      'Cancel Booking',
+      'Are you sure you want to cancel this booking?',
+      [
+        { text: 'Keep Booking', style: 'cancel' },
+        {
+          text: 'Cancel Booking',
+          style: 'destructive',
+          // wait for the confirm dialog to finish closing before showing the result
+          onPress: () => setTimeout(() => confirmCancelBooking(bookingId), 350),
+        },
+      ]
+    );
+  };
+
+  const confirmCancelBooking = async (bookingId) => {
     try {
-      // TODO: Implement cancel booking API
-      console.log('Cancelling booking:', bookingId);
-      
+      await cancelBooking(bookingId);
+
       // Update local state
-      setBookings(prev => prev.map(booking => 
-        (booking.booking_id || booking.id) === bookingId 
+      setBookings(prev => prev.map(booking =>
+        (booking.booking_id || booking.id) === bookingId
           ? { ...booking, status: 'CANCELLED' }
           : booking
       ));
+      showSuccess('Booking Cancelled', 'Your booking has been cancelled.');
     } catch (error) {
       console.error('Error cancelling booking:', error);
+      const message = error.response?.data?.detail ||
+        (!error.response ? 'Please check your internet connection.' : 'Failed to cancel booking. Please try again.');
+      showError('Cancel Failed', message);
     }
   };
 
@@ -165,6 +187,17 @@ export default function MyBookingsScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      {alertConfig && (
+        <CustomAlert
+          visible={visible}
+          title={alertConfig.title}
+          message={alertConfig.message}
+          buttons={alertConfig.buttons}
+          type={alertConfig.type}
+          onClose={hideAlert}
+        />
+      )}
+
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
         <Text style={[styles.headerTitle, { color: colors.text }]}>My Bookings</Text>
