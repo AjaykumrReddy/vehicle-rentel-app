@@ -5,170 +5,71 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
   ActivityIndicator,
+  Image,
+  Dimensions,
 } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getVehicleAvailabilitySlots } from '../../api/vehicleService';
-import CalendarPicker from '../../components/CommonComponents/CalendarPicker';
-import TimePicker from '../../components/CommonComponents/TimePicker';
 import { createVehicleBooking } from '../../api/bookingService';
 import { useAlert } from '../../hooks/useAlert';
 import CustomAlert from '../../components/CommonComponents/CustomAlert';
 
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const CAROUSEL_HEIGHT = 280;
+
 export default function VehicleBookingScreen({ route, navigation }) {
-  const { vehicle } = route.params;
+  const { vehicle, startDate: paramStartDate, endDate: paramEndDate } = route.params;
   const { colors } = useTheme();
+
+  const parsedStart = paramStartDate ? new Date(paramStartDate) : null;
+  const parsedEnd = paramEndDate ? new Date(paramEndDate) : null;
+
   const [availabilitySlots, setAvailabilitySlots] = useState([]);
-  const [startDate, setStartDate] = useState(null);
-  const [endDate, setEndDate] = useState(null);
-  const [startTime, setStartTime] = useState(null);
-  const [endTime, setEndTime] = useState(null);
   const [selectedSlot, setSelectedSlot] = useState(null);
-  const [currentStep, setCurrentStep] = useState('startDate'); // startDate, startTime, endDate, endTime
   const [loading, setLoading] = useState(false);
   const [fetchingSlots, setFetchingSlots] = useState(true);
-  const { alertConfig, visible, hideAlert, showError, showSuccess, showWarning } = useAlert();
-  
+  const [activeSlide, setActiveSlide] = useState(0);
+  const { alertConfig, visible, hideAlert, showError } = useAlert();
 
-  const fetchAvailabilitySlots = async () => {
-    try {
-      setFetchingSlots(true);
-      const slots = await getVehicleAvailabilitySlots(vehicle.id);
-      setAvailabilitySlots(slots.filter(slot => slot.is_active));
-    } catch (error) {
-      console.error('Error fetching availability slots:', error);
-      Alert.alert('Error', 'Failed to load availability slots');
-    } finally {
-      setFetchingSlots(false);
-    }
-  };
+  const photos = vehicle.photos?.length ? vehicle.photos : null;
 
   useEffect(() => {
     fetchAvailabilitySlots();
   }, []);
 
-  const handleDateSelect = (date, hours) => {
-    if (currentStep === 'startDate') {
-      setStartDate(date);
-      setStartTime(null);
-      setEndDate(null);
-      setEndTime(null);
-      setSelectedSlot(null);
-      setCurrentStep('startTime');
-    } else if (currentStep === 'endDate') {
-      setEndDate(date);
-      setEndTime(null);
-      setCurrentStep('endTime');
-    }
-  };
+  const fetchAvailabilitySlots = async () => {
+    try {
+      setFetchingSlots(true);
+      const slots = await getVehicleAvailabilitySlots(vehicle.id);
+      const activeSlots = slots.filter(slot => slot.is_active);
+      setAvailabilitySlots(activeSlots);
 
-  const handleStartTimeSelect = (hour, slot) => {
-    setStartTime(hour);
-    setSelectedSlot(slot);
-    setEndTime(null);
-    setEndDate(null);
-    setCurrentStep('endDate');
-  };
-
-  const handleEndTimeSelect = (hour) => {
-    setEndTime(hour);
-    setCurrentStep('complete');
-  };
-
-  const handleSameDayBooking = () => {
-    setEndDate(null);
-    setCurrentStep('endTime');
-  };
-
-  const getAvailableHoursForDate = (date) => {
-    if (!date) return [];
-    const hours = [];
-    const targetDateStr = date.toDateString();
-    
-    availabilitySlots.forEach(slot => {
-      const slotStart = new Date(slot.start_datetime);
-      const slotEnd = new Date(slot.end_datetime);
-      
-      if (date >= new Date(slotStart.toDateString()) && date <= new Date(slotEnd.toDateString())) {
-        const startHour = targetDateStr === slotStart.toDateString() ? slotStart.getHours() : 0;
-        const endHour = targetDateStr === slotEnd.toDateString() ? slotEnd.getHours() : 23;
-        
-        for (let h = startHour; h <= endHour; h++) {
-          hours.push({ hour: h, slot });
-        }
+      if (parsedStart && parsedEnd) {
+        const matchingSlot = activeSlots.find(slot => {
+          const slotStart = new Date(slot.start_datetime);
+          const slotEnd = new Date(slot.end_datetime);
+          const slotStartDay = new Date(slotStart.getFullYear(), slotStart.getMonth(), slotStart.getDate());
+          const slotEndDay = new Date(slotEnd.getFullYear(), slotEnd.getMonth(), slotEnd.getDate());
+          const bookingStartDay = new Date(parsedStart.getFullYear(), parsedStart.getMonth(), parsedStart.getDate());
+          const bookingEndDay = new Date(parsedEnd.getFullYear(), parsedEnd.getMonth(), parsedEnd.getDate());
+          return bookingStartDay >= slotStartDay && bookingEndDay <= slotEndDay;
+        });
+        if (matchingSlot) setSelectedSlot(matchingSlot);
       }
-    });
-    return hours;
-  };
-
-  const getEndTimeOptions = () => {
-    if (startTime === null || !selectedSlot || !startDate) return [];
-    
-    if (!endDate) {
-      // Same day booking - show remaining hours on start date
-      const options = [];
-      const availableHours = getAvailableHoursForDate(startDate);
-      
-      
-      availableHours.forEach(({ hour }) => {
-        if (hour > startTime) {
-          const duration = hour - startTime;
-          if (duration >= selectedSlot.min_rental_hours && duration <= selectedSlot.max_rental_hours) {
-            options.push({ hour, slot: selectedSlot });
-          }
-        }
-      });
-      return options;
-    } else {
-      // Cross-date booking - show all available hours on end date
-      return getAvailableHoursForDate(endDate);
+    } catch (error) {
+      console.error('Error fetching availability slots:', error);
+      showError('Error', 'Failed to load availability slots');
+    } finally {
+      setFetchingSlots(false);
     }
   };
 
-  const isValidBooking = () => {
-    return getBookingValidationError() === null;
-  };
+  const isValidBooking = () => !!selectedSlot;
 
-  const isBookingWithinAvailability = (startDateTime, endDateTime) => {
-    // Find all slots that overlap with the booking period
-    const overlappingSlots = availabilitySlots.filter(slot => {
-      const slotStart = new Date(slot.start_datetime);
-      const slotEnd = new Date(slot.end_datetime);
-      return startDateTime < slotEnd && endDateTime > slotStart;
-    });
-    
-    if (overlappingSlots.length === 0) return false;
-    
-    // Sort slots by start time
-    overlappingSlots.sort((a, b) => new Date(a.start_datetime) - new Date(b.start_datetime));
-    
-    // Check if there are gaps in coverage
-    let currentTime = startDateTime;
-    
-    for (const slot of overlappingSlots) {
-      const slotStart = new Date(slot.start_datetime);
-      const slotEnd = new Date(slot.end_datetime);
-      
-      // If there's a gap before this slot starts
-      if (currentTime < slotStart) {
-        console.log('Gap found:', currentTime, 'to', slotStart);
-        return false;
-      }
-      
-      // Move current time to the end of this slot
-      currentTime = new Date(Math.max(currentTime, slotEnd));
-    }
-    
-    // Check if the last slot covers until the end of booking
-    if (currentTime < endDateTime) {
-      console.log('Booking extends beyond availability:', currentTime, 'to', endDateTime);
-      return false;
-    }
-    
-    return true;
+  const getBookingValidationError = () => {
+    if (!selectedSlot) return 'Vehicle not available for selected dates';
+    return null;
   };
 
   const formatTime = (hour) => {
@@ -179,183 +80,74 @@ export default function VehicleBookingScreen({ route, navigation }) {
 
   const formatDate = (date) => {
     if (!date) return '';
-    return date.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric'
-    });
+    return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   };
 
   const calculatePrice = () => {
-    if (!selectedSlot || !startDate || startTime === null || endTime === null) {
-      return { baseAmount: 0, securityDeposit: 0, platformFee: 0, total: 0, hours: 0, breakdown: '', useDaily: false };
+    if (!selectedSlot || !parsedStart || !parsedEnd)
+      return { baseAmount: 0, securityDeposit: 0, platformFee: 0, total: 0, hours: 0, days: 0, remainingHours: 0, hourlyCost: 0, dailyCost: 0, usedDailyRate: false };
+
+    const hours = Math.ceil((parsedEnd - parsedStart) / (1000 * 60 * 60));
+    const fullDays = Math.floor(hours / 24);
+    const remainingHours = hours % 24;
+
+    const hourlyCost = selectedSlot.hourly_rate * hours;
+    const dailyCost = selectedSlot.daily_rate
+      ? (fullDays > 0
+          ? fullDays * selectedSlot.daily_rate + remainingHours * selectedSlot.hourly_rate
+          : selectedSlot.daily_rate) // even < 24h, cap at daily rate
+      : null;
+
+    // Pick best (lowest) rate
+    let baseAmount = hourlyCost;
+    let usedDailyRate = false;
+    if (dailyCost !== null && dailyCost < hourlyCost) {
+      baseAmount = dailyCost;
+      usedDailyRate = true;
     }
-    
-    const startDateTime = new Date(startDate);
-    startDateTime.setHours(startTime);
-    
-    const endDateTime = new Date(endDate || startDate);
-    endDateTime.setHours(endTime);
-    
-    const hours = Math.ceil((endDateTime - startDateTime) / (1000 * 60 * 60));
-    
-    let baseAmount = 0;
-    let breakdown = '';
-    let useDaily = false;
-    
-    if (!selectedSlot.daily_rate) {
-      // No daily rate available - use hourly only
-      baseAmount = selectedSlot.hourly_rate * hours;
-      breakdown = `${hours}h × ₹${selectedSlot.hourly_rate}`;
-    } else if (hours < 24) {
-      // Less than 24 hours with daily rate - check if hourly exceeds daily
-      const hourlyCost = selectedSlot.hourly_rate * hours;
-      if (hourlyCost > selectedSlot.daily_rate) {
-        baseAmount = selectedSlot.daily_rate;
-        breakdown = `Daily rate (better than ${hours}h × ₹${selectedSlot.hourly_rate})`;
-        useDaily = true;
-      } else {
-        baseAmount = hourlyCost;
-        breakdown = `${hours}h × ₹${selectedSlot.hourly_rate}`;
-      }
-    } else {
-      // 24+ hours with daily rate available - optimize pricing
-      const fullDays = Math.floor(hours / 24);
-      const remainingHours = hours % 24;
-      
-      // Calculate remaining hours cost
-      const remainingHoursCost = remainingHours * selectedSlot.hourly_rate;
-      
-      // Check if remaining hours cost exceeds daily rate
-      const shouldUseExtraDailyRate = remainingHoursCost > selectedSlot.daily_rate;
-      
-      if (shouldUseExtraDailyRate) {
-        // Use additional daily rate instead of hourly for remaining hours
-        const totalDays = fullDays + 1;
-        baseAmount = selectedSlot.daily_rate * totalDays;
-        breakdown = `${totalDays} days × ₹${selectedSlot.daily_rate}`;
-      } else {
-        // Use daily rate for full days + hourly for remaining
-        baseAmount = (fullDays * selectedSlot.daily_rate) + remainingHoursCost;
-        if (remainingHours > 0) {
-          breakdown = `${fullDays} days × ₹${selectedSlot.daily_rate} + ${remainingHours}h × ₹${selectedSlot.hourly_rate}`;
-        } else {
-          breakdown = `${fullDays} days × ₹${selectedSlot.daily_rate}`;
-        }
-      }
-      
-      useDaily = true;
-    }
-    
-    // Fixed fees (make dynamic later)
+
     const securityDeposit = 50;
     const platformFee = Math.round(baseAmount * 0.1);
     const total = baseAmount + securityDeposit + platformFee;
-    
-    return { baseAmount, securityDeposit, platformFee, total, hours, breakdown, useDaily };
+    return { baseAmount, securityDeposit, platformFee, total, hours, fullDays, remainingHours, hourlyCost, dailyCost, usedDailyRate };
   };
 
-  const { baseAmount, securityDeposit, platformFee, total, hours, breakdown, useDaily } = calculatePrice();
+  const { baseAmount, securityDeposit, platformFee, total, hours, fullDays, remainingHours, hourlyCost, dailyCost, usedDailyRate } = calculatePrice();
 
-  const getVehicleIcon = (vehicle) => {
-    const type = vehicle.vehicle_type.toLowerCase();
+  const getVehicleIcon = (v) => {
+    const type = v.vehicle_type.toLowerCase();
     if (type.includes('bike')) return '🏍️';
     if (type.includes('scooter')) return '🛵';
     if (type.includes('car')) return '🚗';
     return '🛺';
   };
 
-  const getBookingValidationError = () => {
-    if (!startDate || startTime === null) {
-      return 'Please select start date and time';
-    }
-    
-    if (endTime === null) {
-      return 'Please select end time';
-    }
-    
-    if (!selectedSlot) {
-      return 'Please select a valid time slot';
-    }
-    
-    const startDateTime = new Date(startDate);
-    startDateTime.setHours(startTime);
-    
-    const endDateTime = new Date(endDate || startDate);
-    endDateTime.setHours(endTime);
-    
-    const now = new Date();
-    
-    // Check if start time is in the past
-    if (startDateTime <= now) {
-      return 'Start time cannot be in the past. Please select a future date and time.';
-    }
-    
-    // Check if end time is before start time
-    if (endDateTime <= startDateTime) {
-      return 'End time must be after start time.';
-    }
-    
-    // Check if booking spans across availability gaps
-    if (!isBookingWithinAvailability(startDateTime, endDateTime)) {
-      return 'Selected time period has gaps in availability. Please choose a continuous available period.';
-    }
-    
-    const hours = (endDateTime - startDateTime) / (1000 * 60 * 60);
-    
-    if (hours < selectedSlot.min_rental_hours) {
-      return `Minimum rental duration is ${selectedSlot.min_rental_hours} hours`;
-    }
-    
-    if (!endDate && hours > selectedSlot.max_rental_hours) {
-      return `Maximum same-day rental duration is ${selectedSlot.max_rental_hours} hours`;
-    }
-    
-    return null;
-  };
-
   const handleBooking = async () => {
-    const validationError = getBookingValidationError();
-    if (validationError) {
-      Alert.alert('Booking Error', validationError);
+    if (!isValidBooking()) {
+      showError('Not Available', 'Vehicle is not available for the selected dates.');
       return;
     }
 
     setLoading(true);
     try {
-      const startDateTime = new Date(startDate);
-      startDateTime.setHours(startTime, 0, 0, 0);
-      
-      const endDateTime = new Date(endDate || startDate);
-      endDateTime.setHours(endTime, 0, 0, 0);
-      
       const bookingData = {
         vehicle_id: vehicle.id,
         availability_slot_id: selectedSlot.id,
-        start_time: startDateTime.toISOString(),
-        end_time: endDateTime.toISOString(),
+        start_time: parsedStart.toISOString(),
+        end_time: parsedEnd.toISOString(),
         base_amount: baseAmount,
         security_deposit: securityDeposit,
         platform_fee: platformFee,
-        total_amount: total
+        total_amount: total,
       };
-      
-      console.log('Booking data:', bookingData);
 
-      await createVehicleBooking(bookingData)
-      const startStr = `${formatDate(startDate)} ${formatTime(startTime)}`;
-      const endStr = `${formatDate(endDate || startDate)} ${formatTime(endTime)}`;
-
-      showSuccess(
-        'Booking Confirmed!', 
-        `Your ${vehicle.brand} ${vehicle.model} has been booked from ${startStr} to ${endStr}.`,
-        [{ text: 'OK', onPress: () => navigation.goBack() }]
-      );
+      const booking = await createVehicleBooking(bookingData);
+      navigation.navigate('WebViewPayment', {
+        booking: { ...booking, vehicle, total_amount: total },
+      });
     } catch (error) {
       const message = error.response?.data?.detail ||
-        (error.code === 'NETWORK_ERROR' || !error.response
-          ? 'Please check your internet connection and try again.'
-          : 'Failed to save availability. Please try again.');
+        (!error.response ? 'Please check your internet connection.' : 'Failed to create booking. Please try again.');
       showError('Booking Failed', message);
     } finally {
       setLoading(false);
@@ -372,10 +164,7 @@ export default function VehicleBookingScreen({ route, navigation }) {
   }
 
   return (
-    <KeyboardAvoidingView 
-      style={[styles.container, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       {alertConfig && (
         <CustomAlert
           visible={visible}
@@ -386,482 +175,244 @@ export default function VehicleBookingScreen({ route, navigation }) {
           type={alertConfig.type}
         />
       )}
+
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Vehicle Info */}
-        <View style={[styles.vehicleSection, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.vehicleHeader}>
-            <Text style={styles.vehicleIcon}>{getVehicleIcon(vehicle)}</Text>
-            <View style={styles.vehicleDetails}>
-              <Text style={[styles.vehicleName, { color: colors.text }]}>
-                {vehicle.brand} {vehicle.model}
-              </Text>
-              <Text style={[styles.vehicleType, { color: colors.textSecondary }]}>
-                {vehicle.vehicle_type}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Booking Progress */}
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Booking Steps</Text>
-          <View style={styles.progressContainer}>
-            <View style={[styles.progressStep, startDate && startTime !== null ? styles.progressStepComplete : styles.progressStepActive]}>
-              <Text style={[styles.progressStepText, { color: startDate && startTime !== null ? '#fff' : colors.text }]}>1</Text>
-            </View>
-            <View style={[styles.progressLine, startDate && startTime !== null ? styles.progressLineComplete : null]} />
-            <View style={[styles.progressStep, endTime !== null ? styles.progressStepComplete : (startDate && startTime !== null ? styles.progressStepActive : styles.progressStepInactive)]}>
-              <Text style={[styles.progressStepText, { color: endTime !== null ? '#fff' : colors.text }]}>2</Text>
-            </View>
-            <View style={[styles.progressLine, endTime !== null ? styles.progressLineComplete : null]} />
-            <View style={[styles.progressStep, isValidBooking() ? styles.progressStepComplete : styles.progressStepInactive]}>
-              <Text style={[styles.progressStepText, { color: isValidBooking() ? '#fff' : colors.text }]}>3</Text>
-            </View>
-          </View>
-          <View style={styles.progressLabels}>
-            <Text style={[styles.progressLabel, { color: colors.textSecondary }]}>Start</Text>
-            <Text style={[styles.progressLabel, { color: colors.textSecondary }]}>End</Text>
-            <Text style={[styles.progressLabel, { color: colors.textSecondary }]}>Book</Text>
-          </View>
-        </View>
-
-        {/* Current Step Guidance */}
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.guidanceText, { color: colors.text }]}>
-            {currentStep === 'startDate' ? '📅 Select start date' :
-             currentStep === 'startTime' ? '⏰ Select start time' :
-             currentStep === 'endDate' ? '📅 Select end date (or choose same-day)' :
-             currentStep === 'endTime' ? '⏰ Select end time' :
-             !isValidBooking() ? `⚠️ ${getBookingValidationError()}` :
-             '✅ Ready to book!'}
-          </Text>
-        </View>
-
-        {/* Availability Slots */}
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Available Periods</Text>
-          {availabilitySlots.length === 0 ? (
-            <Text style={[styles.noSlotsText, { color: colors.textSecondary }]}>No availability slots found</Text>
+        {/* Image Carousel */}
+        <View style={styles.carouselContainer}>
+          {photos ? (
+            <>
+              <ScrollView
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                onScroll={(e) => setActiveSlide(Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH))}
+                scrollEventThrottle={16}
+              >
+                {photos.map((photo, index) => (
+                  <Image key={index} source={{ uri: photo.photo_url }} style={styles.carouselImage} resizeMode="cover" />
+                ))}
+              </ScrollView>
+              {photos.length > 1 && (
+                <View style={styles.dotsContainer}>
+                  {photos.map((_, index) => (
+                    <View key={index} style={[styles.dot, index === activeSlide ? styles.dotActive : styles.dotInactive]} />
+                  ))}
+                </View>
+              )}
+            </>
           ) : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View style={styles.slotsContainer}>
-                {availabilitySlots.map((slot) => {
-                  const startDate = new Date(slot.start_datetime);
-                  const endDate = new Date(slot.end_datetime);
-                  const duration = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24));
-                  
-                  return (
-                    <View
-                      key={slot.id}
-                      style={[styles.slotCard, { backgroundColor: colors.background, borderColor: colors.border }]}
-                    >
-                      <Text style={[styles.slotDuration, { color: colors.primary }]}>
-                        {duration} {duration === 1 ? 'Day' : 'Days'}
-                      </Text>
-                      <Text style={[styles.slotDate, { color: colors.text }]}>
-                        {startDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                      </Text>
-                      <Text style={[styles.slotTime, { color: colors.textSecondary }]}>
-                        {startDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                      </Text>
-                      <Text style={[styles.slotTo, { color: colors.textSecondary }]}>to</Text>
-                      <Text style={[styles.slotDate, { color: colors.text }]}>
-                        {endDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                      </Text>
-                      <Text style={[styles.slotTime, { color: colors.textSecondary }]}>
-                        {endDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                      </Text>
-                      <View style={styles.slotRates}>
-                        <Text style={[styles.slotRate, { color: colors.primary }]}>₹{slot.hourly_rate}/hr</Text>
-                        {slot.daily_rate && (
-                          <Text style={[styles.slotRate, { color: colors.primary }]}>₹{slot.daily_rate}/day</Text>
-                        )}
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            </ScrollView>
+            <View style={[styles.carouselPlaceholder, { backgroundColor: colors.card }]}>
+              <Text style={styles.carouselPlaceholderIcon}>{getVehicleIcon(vehicle)}</Text>
+            </View>
           )}
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+            <Text style={styles.backButtonText}>‹</Text>
+          </TouchableOpacity>
+          <View style={styles.carouselOverlay}>
+            <Text style={styles.carouselVehicleName}>{vehicle.brand} {vehicle.model}</Text>
+            <Text style={styles.carouselVehicleType}>{vehicle.vehicle_type}</Text>
+          </View>
         </View>
 
-        {/* Step 1: Start Date Selection */}
-        {currentStep === 'startDate' && (
+          {/* Booking Period */}
           <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Select Start Date</Text>
-            <CalendarPicker 
-              availabilitySlots={availabilitySlots}
-              onDateTimeSelect={handleDateSelect}
-              selectedStart={startDate}
-            />
-          </View>
-        )}
-
-        {/* Step 3: End Date Selection */}
-        {currentStep === 'endDate' && (
-          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Select End Date</Text>
-            <TouchableOpacity 
-              style={[styles.sameDayButton, { backgroundColor: colors.primary }]}
-              onPress={handleSameDayBooking}
-            >
-              <Text style={styles.sameDayButtonText}>Same Day Booking</Text>
-            </TouchableOpacity>
-            <Text style={[styles.orText, { color: colors.textSecondary }]}>or select different date:</Text>
-            <CalendarPicker 
-              availabilitySlots={availabilitySlots}
-              onDateTimeSelect={handleDateSelect}
-              selectedStart={endDate}
-              minDate={startDate}
-            />
-          </View>
-        )}
-
-        {/* Step 2: Start Time Selection */}
-        {currentStep === 'startTime' && (
-          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Select Start Time</Text>
-            <Text style={[styles.selectedInfo, { color: colors.textSecondary }]}>Date: {formatDate(startDate)}</Text>
-            <TimePicker 
-              availableHours={getAvailableHoursForDate(startDate)}
-              selectedTime={startTime}
-              onTimeSelect={handleStartTimeSelect}
-              type="start"
-            />
-          </View>
-        )}
-
-        {/* Step 4: End Time Selection */}
-        {currentStep === 'endTime' && (
-          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Select End Time</Text>
-            <Text style={[styles.selectedInfo, { color: colors.textSecondary }]}>
-              Date: {formatDate(endDate || startDate)}
-            </Text>
-            <TimePicker 
-              availableHours={getEndTimeOptions()}
-              selectedTime={endTime}
-              onTimeSelect={handleEndTimeSelect}
-              type="end"
-            />
-          </View>
-        )}
-
-        {/* Booking Summary & Price */}
-        {currentStep === 'complete' && (
-          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Booking Summary</Text>
-            
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Booking Period</Text>
             <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Start</Text>
+              <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>From</Text>
               <Text style={[styles.summaryValue, { color: colors.text }]}>
-                {formatDate(startDate)} at {formatTime(startTime)}
+                {parsedStart?.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
               </Text>
             </View>
-            
             <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>End</Text>
+              <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>To</Text>
               <Text style={[styles.summaryValue, { color: colors.text }]}>
-                {formatDate(endDate || startDate)} at {formatTime(endTime)}
+                {parsedEnd?.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
               </Text>
-            </View>
-            
-            <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Duration</Text>
-              <Text style={[styles.summaryValue, { color: colors.text }]}>{hours} hours</Text>
-            </View>
-            
-            <View style={styles.priceRow}>
-              <Text style={[styles.priceLabel, { color: colors.textSecondary }]}>
-                {breakdown || `${hours}h × ₹${selectedSlot?.hourly_rate || 0}`}
-              </Text>
-              <Text style={[styles.priceValue, { color: colors.text }]}>₹{baseAmount}</Text>
-            </View>
-            
-            <View style={styles.priceRow}>
-              <Text style={[styles.priceLabel, { color: colors.textSecondary }]}>Security Deposit</Text>
-              <Text style={[styles.priceValue, { color: colors.text }]}>₹{securityDeposit}</Text>
-            </View>
-            
-            <View style={styles.priceRow}>
-              <Text style={[styles.priceLabel, { color: colors.textSecondary }]}>Platform Fee</Text>
-              <Text style={[styles.priceValue, { color: colors.text }]}>₹{platformFee}</Text>
-            </View>
-            
-            <View style={[styles.priceRow, styles.totalRow, { borderTopColor: colors.border }]}>
-              <Text style={[styles.totalLabel, { color: colors.text }]}>Total</Text>
-              <Text style={[styles.totalValue, { color: colors.primary }]}>₹{total}</Text>
             </View>
           </View>
-        )}
-      </ScrollView>
 
-      {/* Book Button */}
+          {/* Price Breakdown */}
+          {isValidBooking() && (
+            <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>Price Breakdown</Text>
+
+              <View style={styles.summaryRow}>
+                <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Duration</Text>
+                <Text style={[styles.summaryValue, { color: colors.text }]}>
+                  {fullDays > 0 ? `${fullDays}d ${remainingHours > 0 ? `${remainingHours}h` : ''}` : `${hours}h`}
+                </Text>
+              </View>
+
+              {/* Hourly Rate Row */}
+              <View style={[styles.rateRow, usedDailyRate && styles.struckRow]}>
+                <View style={styles.rateRowLeft}>
+                  <Text style={[styles.summaryLabel, { color: usedDailyRate ? colors.textSecondary : colors.text }]}>
+                    {hours}h × ₹{selectedSlot?.hourly_rate}
+                  </Text>
+                  {!usedDailyRate && (
+                    <View style={[styles.bestBadge, { backgroundColor: colors.primary }]}>
+                      <Text style={styles.bestBadgeText}>BEST</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={[styles.summaryValue, { color: usedDailyRate ? colors.textSecondary : colors.text, textDecorationLine: usedDailyRate ? 'line-through' : 'none' }]}>
+                  ₹{hourlyCost}
+                </Text>
+              </View>
+
+              {/* Daily Rate Row */}
+              {dailyCost !== null && (
+                <View style={[styles.rateRow, !usedDailyRate && styles.struckRow]}>
+                  <View style={styles.rateRowLeft}>
+                    <Text style={[styles.summaryLabel, { color: usedDailyRate ? colors.text : colors.textSecondary }]}>
+                      {fullDays > 0 ? `${fullDays}d × ₹${selectedSlot?.daily_rate}${remainingHours > 0 ? ` + ${remainingHours}h × ₹${selectedSlot?.hourly_rate}` : ''}` : `Daily rate ₹${selectedSlot?.daily_rate}`}
+                    </Text>
+                    {usedDailyRate && (
+                      <View style={[styles.bestBadge, { backgroundColor: colors.primary }]}>
+                        <Text style={styles.bestBadgeText}>BEST</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={[styles.summaryValue, { color: usedDailyRate ? colors.text : colors.textSecondary, textDecorationLine: !usedDailyRate ? 'line-through' : 'none' }]}>
+                    ₹{dailyCost}
+                  </Text>
+                </View>
+              )}
+
+              <View style={[styles.divider, { borderTopColor: colors.border }]} />
+
+              <View style={styles.summaryRow}>
+                <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Base Amount</Text>
+                <Text style={[styles.summaryValue, { color: colors.text }]}>₹{baseAmount}</Text>
+              </View>
+
+              <View style={styles.summaryRow}>
+                <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Security Deposit</Text>
+                <Text style={[styles.summaryValue, { color: colors.text }]}>₹{securityDeposit}</Text>
+              </View>
+
+              <View style={styles.summaryRow}>
+                <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Platform Fee (10%)</Text>
+                <Text style={[styles.summaryValue, { color: colors.text }]}>₹{platformFee}</Text>
+              </View>
+
+              <View style={[styles.summaryRow, styles.totalRow, { borderTopColor: colors.border }]}>
+                <Text style={[styles.totalLabel, { color: colors.text }]}>Total</Text>
+                <Text style={[styles.totalValue, { color: colors.primary }]}>₹{total}</Text>
+              </View>
+            </View>
+          )}
+
+          {!isValidBooking() && (
+            <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text style={[styles.warningText, { color: colors.textSecondary }]}>
+                ⚠️ {getBookingValidationError()}
+              </Text>
+            </View>
+          )}
+
+        </ScrollView>
+
+      {/* Book Now → Payment */}
       <View style={[styles.footer, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
         <TouchableOpacity
-          style={[styles.bookButton, { backgroundColor: colors.primary }]}
+          style={[styles.bookButton, { backgroundColor: isValidBooking() ? colors.primary : colors.border }]}
           onPress={handleBooking}
           disabled={loading || !isValidBooking()}
         >
-          <Text style={styles.bookButtonText}>
-            {loading ? 'Booking...' : isValidBooking() ? `Book Now - ₹${total}` : 'Complete Selection'}
-          </Text>
+          {loading ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={styles.bookButtonText}>
+              {isValidBooking() ? `Pay ₹${total} & Confirm` : 'Not Available'}
+            </Text>
+          )}
         </TouchableOpacity>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  container: { flex: 1 },
+  center: { justifyContent: 'center', alignItems: 'center' },
+  loadingText: { marginTop: 12, fontSize: 16 },
+
+  // Carousel
+  carouselContainer: {
+    width: SCREEN_WIDTH,
+    height: CAROUSEL_HEIGHT,
+    position: 'relative',
   },
-  vehicleSection: {
-    margin: 16,
-    marginTop: 50,
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  vehicleHeader: {
-    flexDirection: 'row',
+  carouselImage: { width: SCREEN_WIDTH, height: CAROUSEL_HEIGHT },
+  carouselPlaceholder: {
+    width: SCREEN_WIDTH,
+    height: CAROUSEL_HEIGHT,
+    justifyContent: 'center',
     alignItems: 'center',
   },
-  vehicleIcon: {
-    fontSize: 40,
-    marginRight: 16,
+  carouselPlaceholderIcon: { fontSize: 80 },
+  dotsContainer: {
+    position: 'absolute',
+    bottom: 40,
+    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
   },
-  vehicleDetails: {
-    flex: 1,
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  dotActive: { backgroundColor: '#fff', width: 18 },
+  dotInactive: { backgroundColor: 'rgba(255,255,255,0.5)' },
+  carouselOverlay: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: 'rgba(0,0,0,0.45)',
   },
-  vehicleName: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 4,
+  carouselVehicleName: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  carouselVehicleType: { color: 'rgba(255,255,255,0.8)', fontSize: 13, marginTop: 2 },
+
+  backButton: {
+    position: 'absolute',
+    top: 44,
+    left: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  vehicleType: {
-    fontSize: 14,
-  },
+  backButtonText: { color: '#fff', fontSize: 24, lineHeight: 28 },
+
+  // Content sheet
   section: {
-    margin: 16,
-    marginTop: 0,
+    marginHorizontal: 16,
+    marginBottom: 16,
     padding: 16,
     borderRadius: 12,
     borderWidth: 1,
   },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 16,
-  },
-  center: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 16,
-  },
-  noSlotsText: {
-    textAlign: 'center',
-    fontSize: 14,
-    fontStyle: 'italic',
-  },
-  slotsContainer: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  slotCard: {
-    minWidth: 120,
-    padding: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  slotDuration: {
-    fontSize: 12,
-    fontWeight: '700',
-    marginBottom: 6,
-  },
-  slotDate: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 2,
-  },
-  slotTime: {
-    fontSize: 10,
-    marginBottom: 4,
-  },
-  slotTo: {
-    fontSize: 10,
-    marginBottom: 4,
-  },
-  slotRates: {
-    marginTop: 6,
-    alignItems: 'center',
-  },
-  slotRate: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  dateToggle: {
-    flexDirection: 'row',
-    marginBottom: 16,
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  toggleButton: {
-    flex: 1,
-    padding: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-  },
-  toggleText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  sectionSubtitle: {
-    fontSize: 12,
-    marginBottom: 12,
-  },
-  selectedDates: {
-    marginTop: 12,
-    padding: 12,
-    borderRadius: 8,
-    backgroundColor: 'rgba(0,0,0,0.05)',
-  },
-  selectedDateText: {
-    fontSize: 12,
-    marginBottom: 4,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  summaryLabel: {
-    fontSize: 14,
-  },
-  summaryValue: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  priceRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  priceLabel: {
-    fontSize: 14,
-  },
-  priceValue: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  totalRow: {
-    borderTopWidth: 1,
-    paddingTop: 12,
-    marginTop: 8,
-    marginBottom: 0,
-  },
-  totalLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  totalValue: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  footer: {
-    padding: 16,
-    borderTopWidth: 1,
-  },
-  bookButton: {
-    padding: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  bookButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  progressContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: 16,
-  },
-  progressStep: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#e0e0e0',
-    backgroundColor: '#f5f5f5',
-  },
-  progressStepActive: {
-    borderColor: '#007AFF',
-    backgroundColor: '#fff',
-  },
-  progressStepComplete: {
-    borderColor: '#28a745',
-    backgroundColor: '#28a745',
-  },
-  progressStepInactive: {
-    borderColor: '#e0e0e0',
-    backgroundColor: '#f5f5f5',
-  },
-  progressStepText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  progressLine: {
-    width: 40,
-    height: 2,
-    backgroundColor: '#e0e0e0',
-    marginHorizontal: 8,
-  },
-  progressLineComplete: {
-    backgroundColor: '#28a745',
-  },
-  progressLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-  },
-  progressLabel: {
-    fontSize: 12,
-    textAlign: 'center',
-    flex: 1,
-  },
-  guidanceText: {
-    fontSize: 16,
-    textAlign: 'center',
-    paddingVertical: 12,
-    fontWeight: '500',
-  },
-  sameDayButton: {
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  sameDayButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  orText: {
-    textAlign: 'center',
-    fontSize: 12,
-    marginBottom: 12,
-  },
-  selectedInfo: {
-    fontSize: 14,
-    marginBottom: 12,
-    textAlign: 'center',
-  },
+  sectionTitle: { fontSize: 16, fontWeight: '600', marginBottom: 16 },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
+  summaryLabel: { fontSize: 14 },
+  summaryValue: { fontSize: 14, fontWeight: '500' },
+  totalRow: { borderTopWidth: 1, paddingTop: 12, marginTop: 4, marginBottom: 0 },
+  totalLabel: { fontSize: 16, fontWeight: '600' },
+  totalValue: { fontSize: 16, fontWeight: '700' },
+  warningText: { fontSize: 14, textAlign: 'center', paddingVertical: 8 },
+  rateRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  rateRowLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
+  struckRow: { opacity: 0.5 },
+  bestBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  bestBadgeText: { color: '#fff', fontSize: 10, fontWeight: '700' },
+  divider: { borderTopWidth: 1, marginVertical: 10 },
+
+  // Footer
+  footer: { padding: 16, borderTopWidth: 1 },
+  bookButton: { padding: 16, borderRadius: 12, alignItems: 'center' },
+  bookButtonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 });

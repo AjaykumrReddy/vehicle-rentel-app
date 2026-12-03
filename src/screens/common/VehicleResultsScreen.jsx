@@ -33,6 +33,7 @@ export default function VehicleResultsScreen({ navigation, route }) {
         radiusKm
       );
       setVehicles(data);
+      console.log("available vehicles  -- ",data)
     } catch (error) {
       console.error('Search error response:', error.response.data);
       setVehicles([]);
@@ -72,7 +73,7 @@ export default function VehicleResultsScreen({ navigation, route }) {
     return (
       <TouchableOpacity
         style={[styles.vehicleCard, { backgroundColor: colors.card }]}
-        onPress={() => navigation.navigate('VehicleBooking', { vehicle: item })}
+        onPress={() => navigation.navigate('VehicleBooking', { vehicle: item, startDate, endDate })}
       >
         {/* Full Width Image */}
         {primaryPhoto ? (

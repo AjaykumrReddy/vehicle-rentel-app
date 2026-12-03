@@ -51,32 +51,30 @@ export default function SearchScreen({ navigation, route }) {
     }
   }, [route.params?.selectedLocation]);
 
+  const toLocalISO = (date, hour) => {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    const h = String(hour).padStart(2, '0');
+    return `${y}-${m}-${d}T${h}:00:00`;
+  };
+
   const handleVehiclesSearch = () => {
-    // Use selected location or current location as fallback
     const searchLocation = selectedLocation || {
       latitude: currentLocation?.latitude,
       longitude: currentLocation?.longitude,
       name: currentAddress || 'Current Location'
     };
-    
+
     if (!searchLocation.latitude || !searchLocation.longitude) {
       alert('Location not available. Please enable location services or select a location.');
       return;
     }
-    
-    // Validation is not needed as dates are always set
-    
-    // Combine date and time
-    const pickupDateTime = new Date(startDate);
-    pickupDateTime.setHours(pickupHour, 0, 0, 0);
-    
-    const dropoffDateTime = new Date(endDate);
-    dropoffDateTime.setHours(dropoffHour, 0, 0, 0);
-    
+
     navigation.navigate('VehicleResults', {
       location: searchLocation,
-      startDate: pickupDateTime.toISOString(),
-      endDate: dropoffDateTime.toISOString(),
+      startDate: toLocalISO(startDate, pickupHour),
+      endDate: toLocalISO(endDate, dropoffHour),
       radiusKm: 10
     });
   };
