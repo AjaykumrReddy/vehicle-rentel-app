@@ -1,386 +1,162 @@
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  ActivityIndicator,
-  Image,
-} from 'react-native';
+import { View, Pressable, StyleSheet, ScrollView, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 
 import { uploadVehiclePhotos, getVehiclePhotos } from '../../api/vehicleService';
 import CustomAlert from '../../components/CommonComponents/CustomAlert';
 import { useAlert } from '../../hooks/useAlert';
 import { useTheme } from '../../contexts/ThemeContext';
+import { getErrorMessage } from '../../utils/errors';
+import AppText from '../../components/ui/AppText';
+import Button from '../../components/ui/Button';
+import BackButton from '../../components/ui/BackButton';
+import Skeleton from '../../components/ui/Skeleton';
+import { radius } from '../../theme/tokens';
 
-export default function UpdatePhotosScreen({ navigation, route }: { navigation: any, route: any }) {
+const MAX_PHOTOS = 6;
+
+export default function UpdatePhotosScreen({ navigation, route }: { navigation: any; route: any }) {
   const { colors } = useTheme();
   const { selectedVehicle } = route.params;
   const [images, setImages] = useState<any[]>([]);
   const [existingPhotos, setExistingPhotos] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingPhotos, setLoadingPhotos] = useState(true);
-  const { alertConfig, visible, hideAlert, showError, showSuccess, showWarning } = useAlert();
+  const { alertConfig, visible, hideAlert, showError, showSuccess } = useAlert();
 
   useEffect(() => {
-    loadExistingPhotos();
+    (async () => {
+      try {
+        setExistingPhotos((await getVehiclePhotos(selectedVehicle.id)) || []);
+      } catch (error) {
+        showError('Could not load photos', getErrorMessage(error, 'Pull back and try again.'));
+      } finally {
+        setLoadingPhotos(false);
+      }
+    })();
   }, []);
 
-  const loadExistingPhotos = async () => {
-    try {
-      setLoadingPhotos(true);
-      const photos = await getVehiclePhotos(selectedVehicle.id);
-      setExistingPhotos(photos || []);
-    } catch (error) {
-      console.error('Error loading photos:', error);
-    } finally {
-      setLoadingPhotos(false);
-    }
-  };
+  const totalPhotos = existingPhotos.length + images.length;
 
-  const handleImagePicker = async () => {
-    const totalPhotos = existingPhotos.length + images.length;
-    if (totalPhotos >= 6) {
-      showError('Maximum Photos', 'You can only have up to 6 photos total.');
+  const pickImage = async () => {
+    if (totalPhotos >= MAX_PHOTOS) {
+      showError('Photo limit reached', `A vehicle can have up to ${MAX_PHOTOS} photos.`);
       return;
     }
-
     try {
-      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      
-      if (permissionResult.granted === false) {
-        showError('Permission Required', 'Permission to access camera roll is required!');
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        showError('Allow photo access', 'Turn on photo access in Settings to add pictures.');
         return;
       }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [4, 3],
-        quality: 0.8,
-      });
-
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [4, 3], quality: 0.8 });
       if (!result.canceled && result.assets[0]) {
-        const asset = result.assets[0];
-        const newImage = {
-          uri: asset.uri,
-          type: 'image/jpeg',
-          name: `vehicle_photo_${Date.now()}.jpg`,
-        };
-        setImages([...images, newImage]);
+        setImages((prev) => [...prev, { uri: result.assets[0].uri, type: 'image/jpeg', name: `vehicle_photo_${Date.now()}.jpg` }]);
       }
-    } catch (error) {
-      console.log('ImagePicker Error: ', error);
-      showError('Image Picker Error', 'Failed to open gallery. Please try again.');
+    } catch {
+      showError('Could not open gallery', 'Please try again.');
     }
   };
 
-  const removeNewImage = (index: number) => {
-    const newImages = images.filter((_, i) => i !== index);
-    setImages(newImages);
-  };
-
-  const handleSubmit = async () => {
-    if (images.length === 0) {
-      showWarning('No New Photos', 'No new photos to upload. Go back?', [
-        { text: 'Go Back', onPress: () => navigation.goBack() },
-        { text: 'Stay', style: 'cancel' }
-      ]);
-      return;
-    }
-
+  const handleUpload = async () => {
     setLoading(true);
     try {
       await uploadVehiclePhotos(selectedVehicle.id, images);
-      
-      showSuccess(
-        'Photos Updated!',
-        'Vehicle photos have been updated successfully.',
-        [{ text: 'Done', onPress: () => navigation.goBack() }]
-      );
+      showSuccess('Photos updated', 'Your vehicle photos have been saved.', [{ text: 'Done', onPress: () => navigation.goBack() }]);
     } catch (error) {
-      console.error('Upload error:', error);
-      showError('Upload Failed', 'Failed to upload photos. Please check your connection and try again.');
+      showError('Upload failed', getErrorMessage(error, 'Check your connection and try again.'));
     } finally {
       setLoading(false);
     }
   };
 
-  const totalPhotos = existingPhotos.length + images.length;
-
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Header */}
-        <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Text style={[styles.backIcon, { color: colors.text }]}>←</Text>
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>Update Photos</Text>
-          <View style={styles.placeholder} />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <BackButton onPress={() => navigation.goBack()} />
+        <View style={styles.header}>
+          <AppText variant="display">Photos</AppText>
+          <AppText color="textSecondary" style={styles.subtitle}>
+            {selectedVehicle.brand} {selectedVehicle.model} · {selectedVehicle.license_plate}
+          </AppText>
         </View>
 
-        <View style={styles.content}>
-          {/* Vehicle Info */}
-          <View style={[styles.vehicleInfo, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.vehicleName, { color: colors.text }]}>
-              {selectedVehicle.brand} {selectedVehicle.model}
-            </Text>
-            <Text style={[styles.vehicleDetails, { color: colors.textSecondary }]}>
-              {selectedVehicle.license_plate} • {selectedVehicle.year}
-            </Text>
+        {loadingPhotos ? (
+          <View style={styles.grid}>
+            <Skeleton height={110} radius={20} style={styles.tile} />
+            <Skeleton height={110} radius={20} style={styles.tile} />
           </View>
-
-          {/* Existing Photos */}
-          {loadingPhotos ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Loading existing photos...</Text>
-            </View>
-          ) : (
-            <>
-              {existingPhotos.length > 0 && (
-                <View style={styles.section}>
-                  <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                    Current Photos ({existingPhotos.length})
-                  </Text>
-                  <View style={styles.photosList}>
-                    {existingPhotos.map((photo, index) => (
-                      <View key={photo.id || index} style={styles.photoItem}>
-                        <Image source={{ uri: photo.photo_url }} style={styles.photoThumbnail} />
-                        {photo.is_primary && (
-                          <View style={styles.primaryBadge}>
-                            <Text style={styles.primaryText}>Primary</Text>
-                          </View>
-                        )}
-                      </View>
-                    ))}
+        ) : (
+          <View style={styles.grid}>
+            {existingPhotos.map((photo, index) => (
+              <View key={photo.id || index} style={styles.tile}>
+                <Image source={{ uri: photo.photo_url }} style={styles.thumb} />
+                {photo.is_primary ? (
+                  <View style={[styles.cover, { backgroundColor: colors.primary }]}>
+                    <AppText variant="caption" color="onPrimary">Cover</AppText>
                   </View>
-                </View>
-              )}
-
-              {/* Add Photo Button */}
-              {totalPhotos < 6 && (
-                <TouchableOpacity 
-                  style={[styles.addPhotoButton, { backgroundColor: colors.surface, borderColor: colors.primary }]}
-                  onPress={handleImagePicker}
+                ) : null}
+              </View>
+            ))}
+            {images.map((image, index) => (
+              <View key={image.uri} style={styles.tile}>
+                <Image source={{ uri: image.uri }} style={styles.thumb} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove new photo"
+                  onPress={() => setImages((prev) => prev.filter((_, i) => i !== index))}
+                  style={styles.remove}
                 >
-                  <Text style={styles.addPhotoIcon}>📷</Text>
-                  <Text style={[styles.addPhotoText, { color: colors.primary }]}>Add New Photo</Text>
-                  <Text style={[styles.addPhotoSubtext, { color: colors.textSecondary }]}>
-                    {totalPhotos}/6 photos
-                  </Text>
-                </TouchableOpacity>
-              )}
-
-              {/* New Photos */}
-              {images.length > 0 && (
-                <View style={styles.section}>
-                  <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                    New Photos ({images.length})
-                  </Text>
-                  <View style={styles.photosList}>
-                    {images.map((image, index) => (
-                      <View key={index} style={styles.photoItem}>
-                        <Image source={{ uri: image.uri }} style={styles.photoThumbnail} />
-                        <TouchableOpacity 
-                          style={styles.removeButton}
-                          onPress={() => removeNewImage(index)}
-                        >
-                          <Text style={styles.removeButtonText}>×</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ))}
-                  </View>
+                  <Ionicons name="close" size={16} color="#fff" />
+                </Pressable>
+                <View style={[styles.cover, { backgroundColor: colors.success }]}>
+                  <AppText variant="caption" color="onPrimary">New</AppText>
                 </View>
-              )}
-
-              {/* Submit Button */}
-              <TouchableOpacity 
-                style={[
-                  styles.submitButton, 
-                  { backgroundColor: colors.primary },
-                  (loading || images.length === 0) && { opacity: 0.6 }
-                ]}
-                onPress={handleSubmit}
-                disabled={loading || images.length === 0}
+              </View>
+            ))}
+            {totalPhotos < MAX_PHOTOS ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Add photo"
+                onPress={pickImage}
+                style={[styles.tile, styles.add, { borderColor: colors.border, backgroundColor: colors.surface }]}
               >
-                {loading ? (
-                  <ActivityIndicator color="#fff" size="small" />
-                ) : (
-                  <Text style={styles.submitButtonText}>
-                    Upload {images.length} New Photo{images.length !== 1 ? 's' : ''}
-                  </Text>
-                )}
-              </TouchableOpacity>
-            </>
-          )}
-        </View>
-      </ScrollView>
-      
-      {alertConfig && (
-        <CustomAlert
-          visible={visible}
-          title={alertConfig.title}
-          message={alertConfig.message}
-          buttons={alertConfig.buttons}
-          type={alertConfig.type}
-          onClose={hideAlert}
+                <Ionicons name="camera-outline" size={26} color={colors.primary} />
+                <AppText variant="caption" color="textSecondary" style={styles.addText}>{totalPhotos}/{MAX_PHOTOS}</AppText>
+              </Pressable>
+            ) : null}
+          </View>
+        )}
+
+        <Button
+          title={images.length > 0 ? `Upload ${images.length} new ${images.length === 1 ? 'photo' : 'photos'}` : 'Upload new photos'}
+          onPress={handleUpload}
+          loading={loading}
+          disabled={images.length === 0}
+          style={styles.cta}
         />
+      </ScrollView>
+
+      {alertConfig && (
+        <CustomAlert visible={visible} title={alertConfig.title} message={alertConfig.message} buttons={alertConfig.buttons} type={alertConfig.type} onClose={hideAlert} />
       )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  backIcon: {
-    fontSize: 24,
-    color: '#333',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#333',
-  },
-  placeholder: {
-    width: 24,
-  },
-  content: {
-    padding: 20,
-  },
-  vehicleInfo: {
-    backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#e1e5e9',
-    marginBottom: 24,
-  },
-  vehicleName: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#333',
-    marginBottom: 4,
-  },
-  vehicleDetails: {
-    fontSize: 14,
-    color: '#666',
-  },
-  loadingContainer: {
-    alignItems: 'center',
-    paddingVertical: 40,
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 14,
-    color: '#666',
-  },
-  section: {
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-    marginBottom: 12,
-  },
-  photosList: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  photoItem: {
-    position: 'relative',
-    width: '48%',
-    aspectRatio: 1.5,
-  },
-  photoThumbnail: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 8,
-  },
-  primaryBadge: {
-    position: 'absolute',
-    top: 8,
-    left: 8,
-    backgroundColor: '#28a745',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 4,
-  },
-  primaryText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  removeButton: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  removeButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  addPhotoButton: {
-    backgroundColor: '#fff',
-    paddingVertical: 32,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: '#1F5EFF',
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  addPhotoIcon: {
-    fontSize: 40,
-    marginBottom: 8,
-  },
-  addPhotoText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1F5EFF',
-    marginBottom: 4,
-  },
-  addPhotoSubtext: {
-    fontSize: 12,
-    color: '#666',
-  },
-  submitButton: {
-    backgroundColor: '#1F5EFF',
-    paddingVertical: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 20,
-  },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
+  container: { flex: 1 },
+  content: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32 },
+  header: { marginTop: 24, marginBottom: 24 },
+  subtitle: { marginTop: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tile: { width: '47.5%', aspectRatio: 4 / 3, borderRadius: radius.lg, overflow: 'hidden' },
+  thumb: { width: '100%', height: '100%' },
+  remove: { position: 'absolute', top: 8, right: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
+  cover: { position: 'absolute', left: 8, bottom: 8, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
+  add: { borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  addText: { marginTop: 4 },
+  cta: { marginTop: 28 },
 });
