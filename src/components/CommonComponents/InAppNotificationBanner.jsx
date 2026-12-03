@@ -1,7 +1,11 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Animated } from 'react-native';
+import { View, Pressable, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useInAppNotification } from '../../contexts/InAppNotificationContext';
+import AppText from '../ui/AppText';
+import { radius } from '../../theme/tokens';
 
 export default function InAppNotificationBanner() {
   const { colors } = useTheme();
@@ -9,91 +13,33 @@ export default function InAppNotificationBanner() {
 
   if (!currentNotification) return null;
 
-  const getNotificationColor = (type) => {
-    switch (type) {
-      case 'booking_request': return '#1F5EFF';
-      case 'booking_status': return '#00C851';
-      case 'test': return '#FF8800';
-      default: return colors.primary;
-    }
-  };
+  const accent = currentNotification.type === 'booking_status' ? colors.success : colors.primary;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <TouchableOpacity
-        style={[
-          styles.notification,
-          { 
-            backgroundColor: colors.card,
-            borderLeftColor: getNotificationColor(currentNotification.type),
-            borderColor: colors.border
-          }
-        ]}
+    <SafeAreaView edges={['top']} style={styles.container} pointerEvents="box-none">
+      <Pressable
+        accessibilityRole="alert"
         onPress={dismissCurrentNotification}
-        activeOpacity={0.9}
+        style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
       >
-        <View style={styles.content}>
-          <Text style={[styles.title, { color: colors.text }]}>
-            {currentNotification.title}
-          </Text>
-          <Text style={[styles.body, { color: colors.textSecondary }]}>
-            {currentNotification.body}
-          </Text>
+        <View style={[styles.icon, { backgroundColor: accent + '1F' }]}>
+          <Ionicons name="notifications" size={18} color={accent} />
         </View>
-        
-        <TouchableOpacity
-          style={styles.closeButton}
-          onPress={dismissCurrentNotification}
-        >
-          <Text style={[styles.closeText, { color: colors.textSecondary }]}>×</Text>
-        </TouchableOpacity>
-      </TouchableOpacity>
-    </View>
+        <View style={styles.content}>
+          <AppText variant="bodyStrong" numberOfLines={1}>{currentNotification.title}</AppText>
+          <AppText variant="caption" color="textSecondary" numberOfLines={2}>{currentNotification.body}</AppText>
+        </View>
+        <Pressable onPress={dismissCurrentNotification} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss">
+          <Ionicons name="close" size={20} color={colors.textSecondary} />
+        </Pressable>
+      </Pressable>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    position: 'absolute',
-    top: 50,
-    left: 16,
-    right: 16,
-    zIndex: 1000,
-  },
-  notification: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    borderRadius: 12,
-    borderLeftWidth: 4,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  content: {
-    flex: 1,
-  },
-  title: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  body: {
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  closeButton: {
-    padding: 4,
-    marginLeft: 8,
-  },
-  closeText: {
-    fontSize: 20,
-    fontWeight: '300',
-  },
+  container: { position: 'absolute', top: 0, left: 16, right: 16, zIndex: 1000 },
+  card: { flexDirection: 'row', alignItems: 'center', padding: 12, marginTop: 8, borderRadius: radius.lg, borderWidth: 1, elevation: 6, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  icon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  content: { flex: 1, marginHorizontal: 12 },
 });
