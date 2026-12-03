@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { sendOTP, verifyOTP } from '../../api/authService';
 import { storeAuthData } from '../../utils/storage';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useNotifications } from '../../contexts/NotificationContext';
 import { getErrorMessage } from '../../utils/errors';
 import AppText from '../../components/ui/AppText';
 import Button from '../../components/ui/Button';
@@ -23,6 +24,7 @@ const formatPhone = (phone: string): string => {
 
 export default function OTPVerificationScreen({ navigation, route }: { navigation: any; route: any }) {
   const { colors } = useTheme();
+  const { onLoggedIn } = useNotifications();
   const { mobile = '', phoneNumber = '' } = route.params || {};
   const phone: string = mobile || phoneNumber;
 
@@ -47,6 +49,7 @@ export default function OTPVerificationScreen({ navigation, route }: { navigatio
       const digits = phone.replace('+91', '').replace(/\D/g, '');
       const authResponse = await verifyOTP(digits, code);
       await storeAuthData(authResponse);
+      onLoggedIn();
       navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
     } catch (err: any) {
       setError(getErrorMessage(err, 'That code did not work. Try again.'));

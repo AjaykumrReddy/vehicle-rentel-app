@@ -7,6 +7,8 @@ export const setNavigationRef = (ref: NavigationContainerRef<any>) => {
   navigationRef = ref;
 };
 
+export const getNavigationRef = () => navigationRef;
+
 export const handleTokenExpiry = async () => {
   try {
     // Clear all auth data

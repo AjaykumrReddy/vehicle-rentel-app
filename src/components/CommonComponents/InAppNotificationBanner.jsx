@@ -3,33 +3,31 @@ import { View, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
-import { useInAppNotification } from '../../contexts/InAppNotificationContext';
+import { useNotifications } from '../../contexts/NotificationContext';
 import AppText from '../ui/AppText';
 import { radius } from '../../theme/tokens';
 
 export default function InAppNotificationBanner() {
   const { colors } = useTheme();
-  const { currentNotification, dismissCurrentNotification } = useInAppNotification();
+  const { banner, openBanner, dismissBanner } = useNotifications();
 
-  if (!currentNotification) return null;
-
-  const accent = currentNotification.type === 'booking_status' ? colors.success : colors.primary;
+  if (!banner) return null;
 
   return (
     <SafeAreaView edges={['top']} style={styles.container} pointerEvents="box-none">
       <Pressable
         accessibilityRole="alert"
-        onPress={dismissCurrentNotification}
+        onPress={openBanner}
         style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
       >
-        <View style={[styles.icon, { backgroundColor: accent + '1F' }]}>
-          <Ionicons name="notifications" size={18} color={accent} />
+        <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}>
+          <Ionicons name="notifications" size={18} color={colors.primary} />
         </View>
         <View style={styles.content}>
-          <AppText variant="bodyStrong" numberOfLines={1}>{currentNotification.title}</AppText>
-          <AppText variant="caption" color="textSecondary" numberOfLines={2}>{currentNotification.body}</AppText>
+          <AppText variant="bodyStrong" numberOfLines={1}>{banner.title}</AppText>
+          <AppText variant="caption" color="textSecondary" numberOfLines={2}>{banner.body}</AppText>
         </View>
-        <Pressable onPress={dismissCurrentNotification} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss">
+        <Pressable onPress={dismissBanner} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss">
           <Ionicons name="close" size={20} color={colors.textSecondary} />
         </Pressable>
       </Pressable>

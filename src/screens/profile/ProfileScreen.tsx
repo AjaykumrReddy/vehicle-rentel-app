@@ -4,6 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { getUserData, clearAuthData, getAuthToken } from '../../utils/storage';
+import { unregisterPush } from '../../services/push';
+import { useNotifications } from '../../contexts/NotificationContext';
 import { getUserVehicles } from '../../api/authService';
 import { getMyRatings } from '../../api/reviewService';
 import api from '../../api/axios';
@@ -19,6 +21,7 @@ import { useAlert } from '../../hooks/useAlert';
 export default function ProfileScreen({ navigation }: { navigation: any }) {
   const { colors } = useTheme();
   const { alertConfig, visible, hideAlert, showWarning } = useAlert();
+  const { clear: clearNotifications } = useNotifications();
   const [userData, setUserData] = useState<any>(null);
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -53,7 +56,9 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
         text: 'Log out',
         style: 'destructive',
         onPress: async () => {
+          await unregisterPush();
           await clearAuthData();
+          clearNotifications();
           navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
         },
       },

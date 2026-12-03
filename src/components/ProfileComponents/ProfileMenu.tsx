@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useNotifications } from '../../contexts/NotificationContext';
 import AppText from '../ui/AppText';
 import { radius } from '../../theme/tokens';
 
@@ -10,12 +11,14 @@ interface Props {
   onLogout: () => void;
 }
 
-type Row = { icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string; onPress: () => void };
+type Row = { icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string; onPress: () => void; badge?: number };
 
 export default function ProfileMenu({ navigation, onLogout }: Props) {
   const { colors, isDarkMode, toggleTheme } = useTheme();
+  const { unread } = useNotifications();
 
   const rows: Row[] = [
+    { icon: 'notifications-outline', title: 'Notifications', subtitle: unread ? `${unread} new` : 'Updates about your trips', onPress: () => navigation.navigate('Notifications'), badge: unread },
     { icon: 'receipt-outline', title: 'My trips', subtitle: 'Bookings you have made', onPress: () => navigation.navigate('MyBookings') },
     { icon: 'speedometer-outline', title: 'Host dashboard', subtitle: 'Requests and earnings from your vehicles', onPress: () => navigation.navigate('OwnerDashboard') },
   ];
@@ -37,6 +40,7 @@ export default function ProfileMenu({ navigation, onLogout }: Props) {
               <AppText variant="bodyStrong">{row.title}</AppText>
               <AppText variant="caption" color="textSecondary">{row.subtitle}</AppText>
             </View>
+            {row.badge ? <View style={[styles.dot, { backgroundColor: colors.error }]} /> : null}
             <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
           </Pressable>
         ))}
@@ -76,6 +80,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', padding: 14 },
   icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, marginLeft: 14 },
+  dot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
   logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: radius.md, marginTop: 20 },
   logoutText: { marginLeft: 8 },
   version: { textAlign: 'center', marginTop: 20 },

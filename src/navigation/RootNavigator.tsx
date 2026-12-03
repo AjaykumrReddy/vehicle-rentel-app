@@ -31,6 +31,7 @@ import AvailabilitySetupScreen from '../screens/vehicle/AvailabilitySetupScreen'
 import SetVehicleAvailabilityScreen from '../screens/vehicle/SetVehicleAvailabilityScreen';
 import OwnerDashboardScreen from '../screens/owner/OwnerDashboardScreen';
 import ChatScreen from '../screens/chat/ChatScreen';
+import NotificationsScreen from '../screens/notifications/NotificationsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -80,6 +81,7 @@ export default function RootNavigator() {
         <Stack.Screen name="BookingDetails" component={BookingDetailsScreen} options={{ headerShown: false }} />
         <Stack.Screen name="WriteReview" component={WriteReviewScreen} options={{ headerShown: false }} />
         <Stack.Screen name="OwnerDashboard" component={OwnerDashboardScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Chat" component={ChatScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Payment" component={PaymentScreen} options={{ headerShown: false }} />
         <Stack.Screen name="WebViewPayment" component={WebViewPaymentScreen} options={{ headerShown: false }} />

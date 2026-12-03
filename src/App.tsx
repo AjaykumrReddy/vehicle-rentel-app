@@ -12,7 +12,7 @@ import { BRAND } from './theme/tokens';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import RootNavigator from './navigation/RootNavigator';
 import { ThemeProvider } from './contexts/ThemeContext';
-import { InAppNotificationProvider } from './contexts/InAppNotificationContext';
+import { NotificationProvider } from './contexts/NotificationContext';
 import InAppNotificationBanner from './components/CommonComponents/InAppNotificationBanner';
 import { WebSocketProvider } from './contexts/WebSocketContext';
 
@@ -31,12 +31,12 @@ export default function App() {
   return (
     <WebSocketProvider>
     <ThemeProvider>
-      <InAppNotificationProvider>
+      <NotificationProvider>
         <GestureHandlerRootView style={{ flex: 1 }}>
           <RootNavigator />
           <InAppNotificationBanner />
         </GestureHandlerRootView>
-      </InAppNotificationProvider>
+      </NotificationProvider>
     </ThemeProvider>
     </WebSocketProvider>
   );
