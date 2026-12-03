@@ -1,13 +1,17 @@
 import React, { useEffect, useState, useRef } from 'react';
 import {
   View,
-  ActivityIndicator,
   StyleSheet,
-  Text,
   Animated,
   Dimensions,
   PanResponder,
+  Linking,
 } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Skeleton from '../../components/ui/Skeleton';
+import EmptyState from '../../components/ui/EmptyState';
+import AppText from '../../components/ui/AppText';
+import { getVehicleIconName } from '../../utils/vehicle';
 import MapView, { Marker } from 'react-native-maps';
 import useLocation from '../../hooks/useLocation';
 import { getNearbyVehicles } from '../../api/vehicleService';
@@ -15,7 +19,7 @@ import MapHeader from '../../components/MapComponents/MapHeader';
 import FloatingButtons from '../../components/MapComponents/FloatingButtons';
 import FilterBar from '../../components/MapComponents/FilterBar';
 import VehicleBottomSheet from '../../components/MapComponents/VehicleBottomSheet';
-import { parsePoint, getVehicleIcon, getMarkerColor, filterVehicles } from '../../utils/mapUtils';
+import { parsePoint, filterVehicles } from '../../utils/mapUtils';
 import { useTheme } from '../../contexts/ThemeContext';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -177,26 +181,32 @@ export default function MapScreen({ navigation }) {
     })
   ).current;
 
-  if (loading || !location) {
+  if (errorMsg && !location) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={{ color: colors.text }}>Fetching location...</Text>
+        <EmptyState
+          icon="location-outline"
+          title="Location is off"
+          message="Turn on location to see vehicles near you on the map."
+          actionLabel="Open settings"
+          onAction={() => Linking.openSettings()}
+        />
       </View>
     );
   }
 
-  if (errorMsg || !location) {
+  if (loading || !location) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <Text style={{ color: colors.error }}>{errorMsg || 'Location not available'}</Text>
+        <Skeleton width={160} height={14} />
+        <AppText variant="caption" color="textSecondary" style={{ marginTop: 12 }}>Finding your location...</AppText>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <MapHeader searchQuery={searchQuery} setSearchQuery={setSearchQuery} navigation={navigation} />
+      <MapHeader navigation={navigation} />
       
       <MapView
         ref={mapRef}
@@ -222,8 +232,8 @@ export default function MapScreen({ navigation }) {
               coordinate={coords}
               onPress={() => setSelectedVehicle(vehicle)}
             >
-              <View style={[styles.customMarker, { backgroundColor: getMarkerColor(vehicle) }]}>
-                <Text style={styles.markerText}>{getVehicleIcon(vehicle)}</Text>
+              <View style={[styles.customMarker, { backgroundColor: vehicle.available ? colors.primary : colors.textSecondary }]}>
+                <MaterialCommunityIcons name={getVehicleIconName(vehicle.vehicle_type)} size={18} color="#fff" />
               </View>
             </Marker>
           );
@@ -273,9 +283,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   customMarker: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,

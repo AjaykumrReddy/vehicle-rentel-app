@@ -1,88 +1,44 @@
 import React from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
+import { radius } from '../../theme/tokens';
+import AppText from '../ui/AppText';
 
-export default function MapHeader({ searchQuery, setSearchQuery, navigation }) {
+// A search pill that opens the Home tab, where place and time are chosen.
+export default function MapHeader({ navigation }) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.header}>
-      <TouchableOpacity style={[styles.menuButton, { backgroundColor: colors.surface }]}>
-        <Text style={[styles.menuIcon, { color: colors.text }]}>☰</Text>
-      </TouchableOpacity>
-      <View style={[styles.searchContainer, { backgroundColor: colors.surface }]}>
-        <TextInput
-          style={[styles.searchInput, { color: colors.text }]}
-          placeholder="Where do you want to go?"
-          placeholderTextColor={colors.textSecondary}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-        />
-      </View>
-      <TouchableOpacity style={[styles.profileButton, { backgroundColor: colors.surface }]} onPress={() => navigation.navigate('Profile')}>
-        <Text style={styles.profileIcon}>👤</Text>
-      </TouchableOpacity>
+    <View style={[styles.wrap, { top: insets.top + 10 }]} pointerEvents="box-none">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Search for a ride by place and time"
+        onPress={() => navigation.navigate('Search')}
+        style={({ pressed }) => [styles.pill, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.9 : 1 }]}
+      >
+        <Ionicons name="search" size={20} color={colors.primary} />
+        <AppText color="textSecondary" style={styles.text}>Where do you want to go?</AppText>
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    position: 'absolute',
-    top: 50,
-    left: 20,
-    right: 20,
+  wrap: { position: 'absolute', left: 16, right: 16, zIndex: 1000 },
+  pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    zIndex: 1000,
+    height: 52,
+    paddingHorizontal: 16,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    shadowColor: '#0E1B33',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 4,
   },
-  menuButton: {
-    width: 40,
-    height: 40,
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  menuIcon: {
-    fontSize: 18,
-    color: '#333',
-  },
-  searchContainer: {
-    flex: 1,
-    backgroundColor: '#fff',
-    borderRadius: 25,
-    paddingHorizontal: 15,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  searchInput: {
-    height: 40,
-    fontSize: 16,
-  },
-  profileButton: {
-    width: 40,
-    height: 40,
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  profileIcon: {
-    fontSize: 18,
-  },
+  text: { marginLeft: 12 },
 });

@@ -1,256 +1,87 @@
-import React, { useState } from 'react';
-import { TouchableOpacity, View, Text, StyleSheet, Linking, Alert, Platform } from 'react-native';
-import { calculateDistance } from '../../utils/mapUtils';
-import { parsePoint } from '../../utils/mapUtils';
+import React from 'react';
+import { Pressable, View, StyleSheet, Linking, Platform } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { calculateDistance, parsePoint } from '../../utils/mapUtils';
+import { getVehicleIconName } from '../../utils/vehicle';
 import { useTheme } from '../../contexts/ThemeContext';
+import { radius } from '../../theme/tokens';
+import AppText from '../ui/AppText';
+import Button from '../ui/Button';
+
+const formatWalk = (meters) => {
+  const minutes = Math.ceil(meters / (5000 / 60)); // ~5 km/h
+  if (minutes < 60) return `${minutes} min walk`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min walk`;
+};
 
 export default function VehicleCard({ vehicle, onPress, userLocation, navigation }) {
   const { colors } = useTheme();
-  const [showOwnerDetails, setShowOwnerDetails] = useState(false);
-  const getVehicleIcon = (vehicle) => {
-    const type = vehicle.vehicle_type.toLowerCase();
-    if (type.includes('bike')) return '🏍️';
-    if (type.includes('scooter')) return '🛵';
-    if (type.includes('car')) return '🚗';
-    return '🛺';
-  };
+  const coords = vehicle.location ? parsePoint(vehicle.location) : null;
 
-  const getMarkerColor = (vehicle) => {
-    return vehicle.available ? '#00C851' : '#ff4444';
-  };
-
-  const getDistanceInfo = () => {
-    const coords = parsePoint(vehicle.location)
-    const latitude = coords.latitude
-    const longitude = coords.longitude
-    
-    if (!userLocation || !latitude || !longitude) {
-      return { distance: 'N/A', walkTime: 'N/A' };
-    }
-
-    const distanceInMeters = calculateDistance(
-      userLocation.latitude,
-      userLocation.longitude,
-      latitude,
-      longitude
-    );
-
-    const distance = distanceInMeters < 1000 
-      ? `${Math.round(distanceInMeters)}m`
-      : `${(distanceInMeters / 1000).toFixed(1)}km`;
-
-    // Average walking speed: 5 km/h = 1.39 m/s
-    // Walk time = distance / speed
-    const walkTimeMinutes = Math.ceil(distanceInMeters / (5000 / 60));
-    const walkTime = walkTimeMinutes < 60 
-      ? `${walkTimeMinutes} min walk`
-      : `${Math.floor(walkTimeMinutes / 60)}h ${walkTimeMinutes % 60}m walk`;
-
-    return { distance, walkTime };
-  };
-
-  const { distance, walkTime } = getDistanceInfo();
+  let distanceText = '';
+  if (userLocation && coords) {
+    const meters = Number(calculateDistance(userLocation.latitude, userLocation.longitude, coords.latitude, coords.longitude));
+    const d = meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
+    distanceText = `${d} away  ·  ${formatWalk(meters)}`;
+  }
 
   const openDirections = async () => {
-    const coords = parsePoint(vehicle.location);
     if (!coords) return;
-
-    if (Platform.OS === 'android') {
-      // Android: Use system intent to show all available map apps
-      const geoUrl = `geo:${coords.latitude},${coords.longitude}?q=${coords.latitude},${coords.longitude}(${vehicle.brand} ${vehicle.model})`;
-      
-      try {
-        const supported = await Linking.canOpenURL(geoUrl);
-        if (supported) {
-          await Linking.openURL(geoUrl);
-        } else {
-          // Fallback to Google Maps web
-          const webUrl = `https://www.google.com/maps/dir/?api=1&destination=${coords.latitude},${coords.longitude}`;
-          await Linking.openURL(webUrl);
-        }
-      } catch (error) {
-        Alert.alert('Error', 'Unable to open navigation app');
-      }
-    } else {
-      // iOS: Show options since iOS doesn't have system intent
-      const mapOptions = [
-        {
-          text: 'Apple Maps',
-          onPress: () => {
-            const url = `http://maps.apple.com/?daddr=${coords.latitude},${coords.longitude}`;
-            Linking.openURL(url);
-          }
-        },
-        {
-          text: 'Google Maps',
-          onPress: async () => {
-            const googleMapsUrl = `comgooglemaps://?daddr=${coords.latitude},${coords.longitude}`;
-            const webUrl = `https://www.google.com/maps/dir/?api=1&destination=${coords.latitude},${coords.longitude}`;
-            
-            try {
-              const supported = await Linking.canOpenURL(googleMapsUrl);
-              if (supported) {
-                await Linking.openURL(googleMapsUrl);
-              } else {
-                await Linking.openURL(webUrl);
-              }
-            } catch (error) {
-              await Linking.openURL(webUrl);
-            }
-          }
-        },
-        { text: 'Cancel', style: 'cancel' }
-      ];
-
-      Alert.alert('Get Directions', 'Choose your preferred map app', mapOptions);
+    const { latitude, longitude } = coords;
+    const web = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`;
+    const native = Platform.OS === 'android'
+      ? `geo:${latitude},${longitude}?q=${latitude},${longitude}(${encodeURIComponent(`${vehicle.brand} ${vehicle.model}`)})`
+      : `http://maps.apple.com/?daddr=${latitude},${longitude}`;
+    try {
+      await Linking.openURL((await Linking.canOpenURL(native)) ? native : web);
+    } catch (e) {
+      Linking.openURL(web).catch(() => {});
     }
+  };
+
+  // Times decide availability and price, so the booking flow starts from Home with this vehicle's area.
+  const checkTimes = () => {
+    if (!coords) {
+      navigation.navigate('Search');
+      return;
+    }
+    navigation.navigate('Search', {
+      selectedLocation: { latitude: coords.latitude, longitude: coords.longitude, name: `${vehicle.brand} ${vehicle.model}` },
+    });
   };
 
   return (
-    <View style={[styles.vehicleCard, { borderBottomColor: colors.border }]}>
-      <TouchableOpacity style={styles.mainContent} onPress={onPress}>
-        <View style={[styles.vehicleIcon, { backgroundColor: colors.background }]}>
-          <Text style={styles.vehicleEmoji}>{getVehicleIcon(vehicle)}</Text>
+    <View style={[styles.card, { borderBottomColor: colors.border }]}>
+      <Pressable onPress={onPress} style={styles.main} accessibilityRole="button" accessibilityLabel={`${vehicle.brand} ${vehicle.model}, show on map`}>
+        <View style={[styles.iconTile, { backgroundColor: colors.primarySoft }]}>
+          <MaterialCommunityIcons name={getVehicleIconName(vehicle.vehicle_type)} size={26} color={colors.primary} />
         </View>
-        <View style={styles.vehicleInfo}>
-          <Text style={[styles.vehicleName, { color: colors.text }]}>{vehicle.brand} {vehicle.model}</Text>
-          <Text style={[styles.vehicleDistance, { color: colors.textSecondary }]}>{distance} away • {walkTime}</Text>
-          <View style={styles.vehicleStatus}>
-            <View style={[styles.statusDot, { backgroundColor: getMarkerColor(vehicle) }]} />
-            <Text style={[styles.statusText, { color: colors.textSecondary }]}>{vehicle.available ? 'Available' : 'Not Available'}</Text>
+        <View style={styles.info}>
+          <AppText variant="heading" numberOfLines={1}>{vehicle.brand} {vehicle.model}</AppText>
+          {distanceText ? <AppText variant="caption" color="textSecondary">{distanceText}</AppText> : null}
+          <View style={styles.statusRow}>
+            <View style={[styles.dot, { backgroundColor: vehicle.available ? colors.success : colors.error }]} />
+            <AppText variant="caption" color="textSecondary">{vehicle.available ? 'Available' : 'Not available'}</AppText>
+            {vehicle.owner_name ? <AppText variant="caption" color="textSecondary">{'  ·  '}{vehicle.owner_name}</AppText> : null}
           </View>
-          {showOwnerDetails && (
-            <View style={[styles.ownerDetails, { backgroundColor: colors.background }]}>
-              <Text style={[styles.ownerLabel, { color: colors.textSecondary }]}>Owner:</Text>
-              <Text style={[styles.ownerName, { color: colors.text }]}>{vehicle.owner_name || 'N/A'}</Text>
-            </View>
-          )}
         </View>
-        <View style={styles.actions}>
-          <TouchableOpacity 
-            style={[styles.actionButton, { backgroundColor: colors.primary }]}
-            onPress={() => navigation.navigate('VehicleBooking', { vehicle })}
-          >
-            <Text style={styles.actionButtonText}>Book</Text>
-          </TouchableOpacity>
-        </View>
-      </TouchableOpacity>
-      
-      <View style={styles.bottomActions}>
-        <TouchableOpacity 
-          style={[styles.secondaryButton, { borderColor: colors.border }]}
-          onPress={() => setShowOwnerDetails(!showOwnerDetails)}
-        >
-          <Text style={[styles.secondaryButtonText, { color: colors.textSecondary }]}>Owner Info</Text>
-        </TouchableOpacity>
-        <TouchableOpacity 
-          style={[styles.secondaryButton, { borderColor: colors.border }]}
-          onPress={openDirections}
-        >
-          <Text style={[styles.secondaryButtonText, { color: colors.textSecondary }]}>Directions</Text>
-        </TouchableOpacity>
+      </Pressable>
+
+      <View style={styles.actions}>
+        <Button title="Directions" variant="secondary" icon="navigate" onPress={openDirections} style={styles.btn} />
+        <Button title="Check times" onPress={checkTimes} style={styles.btn} />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  vehicleCard: {
-    padding: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  mainContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  vehicleIcon: {
-    width: 50,
-    height: 50,
-    backgroundColor: '#f8f9fa',
-    borderRadius: 25,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 15,
-  },
-  vehicleEmoji: {
-    fontSize: 24,
-  },
-  vehicleInfo: {
-    flex: 1,
-  },
-  vehicleName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-    marginBottom: 4,
-  },
-  vehicleDistance: {
-    fontSize: 12,
-    color: '#666',
-    marginBottom: 4,
-  },
-  vehicleStatus: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 6,
-  },
-  statusText: {
-    fontSize: 12,
-    color: '#666',
-  },
-  ownerDetails: {
-    marginTop: 8,
-    padding: 8,
-    borderRadius: 6,
-  },
-  ownerLabel: {
-    fontSize: 11,
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  ownerName: {
-    fontSize: 13,
-    fontWeight: '600',
-    marginBottom: 2,
-  },
-  ownerPhone: {
-    fontSize: 12,
-  },
-  actions: {
-    alignItems: 'flex-end',
-  },
-  actionButton: {
-    backgroundColor: '#1F5EFF',
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderRadius: 16,
-  },
-  actionButtonText: {
-    color: '#fff',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  bottomActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  secondaryButton: {
-    flex: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  secondaryButtonText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
+  card: { paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1 },
+  main: { flexDirection: 'row', alignItems: 'center' },
+  iconTile: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
+  info: { flex: 1 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
+  dot: { width: 8, height: 8, borderRadius: 4, marginRight: 6 },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  btn: { flex: 1, minHeight: 44, borderRadius: radius.md },
 });

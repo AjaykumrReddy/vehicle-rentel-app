@@ -1,5 +1,7 @@
 import React from 'react';
-import { Animated, View, Text, TouchableOpacity, ScrollView, RefreshControl, StyleSheet } from 'react-native';
+import { Animated, View, Pressable, ScrollView, RefreshControl, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import AppText from '../ui/AppText';
 import VehicleCard from './VehicleCard';
 import { useTheme } from '../../contexts/ThemeContext';
 
@@ -42,8 +44,8 @@ export default function VehicleBottomSheet({
     <Animated.View style={[styles.bottomSheet, { height: bottomSheetAnim, backgroundColor: colors.surface }]}>
       <View style={[styles.bottomSheetHeader, { backgroundColor: colors.surface, borderBottomColor: colors.border }]} {...panResponder.panHandlers}>
         <View style={[styles.dragHandle, { backgroundColor: colors.border }]} />
-        <Text style={[styles.vehicleCount, { color: colors.text }]}>{vehicles.length} vehicles nearby</Text>
-        <TouchableOpacity onPress={() => {
+        <AppText variant="heading" style={styles.vehicleCount}>{vehicles.length} {vehicles.length === 1 ? 'vehicle' : 'vehicles'} nearby</AppText>
+        <Pressable accessibilityRole="button" accessibilityLabel="Expand or collapse the list" hitSlop={10} onPress={() => {
           if (lastGesture.current === BOTTOM_SHEET_MIN_HEIGHT) {
             expandBottomSheet();
           } else {
@@ -59,9 +61,9 @@ export default function VehicleBottomSheet({
               })
             }]
           }}>
-            <Text style={[styles.collapseIcon, { color: colors.textSecondary }]}>▼</Text>
+            <Ionicons name="chevron-up" size={22} color={colors.textSecondary} />
           </Animated.View>
-        </TouchableOpacity>
+        </Pressable>
       </View>
       
       <ScrollView
@@ -70,6 +72,12 @@ export default function VehicleBottomSheet({
         showsVerticalScrollIndicator={false}
         bounces={false}
       >
+        {vehicles.length === 0 ? (
+          <View style={styles.empty}>
+            <AppText variant="bodyStrong">No vehicles in this area</AppText>
+            <AppText variant="caption" color="textSecondary" style={styles.emptyText}>Try another vehicle type, or pull down to refresh.</AppText>
+          </View>
+        ) : null}
         {vehicles.map((vehicle) => (
           <VehicleCard 
             key={vehicle.id} 
@@ -91,8 +99,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     backgroundColor: '#fff',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.1,
@@ -128,4 +136,6 @@ const styles = StyleSheet.create({
   vehicleList: {
     flex: 1,
   },
+  empty: { alignItems: 'center', padding: 32 },
+  emptyText: { marginTop: 6, textAlign: 'center' },
 });

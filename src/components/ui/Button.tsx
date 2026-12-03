@@ -10,7 +10,7 @@ interface Props {
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
-  variant?: 'primary' | 'secondary' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   icon?: keyof typeof Ionicons.glyphMap;
   style?: ViewStyle;
 }
@@ -23,6 +23,7 @@ export default function Button({ title, onPress, loading, disabled, variant = 'p
     primary:   { bg: colors.primary, fg: colors.onPrimary, border: colors.primary },
     secondary: { bg: colors.primarySoft, fg: colors.primary, border: colors.primarySoft },
     ghost:     { bg: 'transparent', fg: colors.primary, border: 'transparent' },
+    danger:    { bg: 'transparent', fg: colors.error, border: 'transparent' },
   }[variant];
 
   return (

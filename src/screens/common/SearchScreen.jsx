@@ -1,384 +1,280 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useState, useEffect, useMemo } from 'react';
+import { View, StyleSheet, ScrollView, Pressable, Modal } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { useTheme } from '../../contexts/ThemeContext';
 import useLocation from '../../hooks/useLocation';
-import DateTimePicker from '@react-native-community/datetimepicker';
-import HourPicker from '../../components/CommonComponents/HourPicker';
 import { getAddressFromCoords } from '../../utils/geocoding';
+import { formatDateShort, formatHour, formatDuration } from '../../utils/format';
+import { radius } from '../../theme/tokens';
+import AppText from '../../components/ui/AppText';
+import Button from '../../components/ui/Button';
+import Skeleton from '../../components/ui/Skeleton';
+
+const toLocalISO = (date, hour) => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  const h = String(hour).padStart(2, '0');
+  return `${y}-${m}-${d}T${h}:00:00`;
+};
+
+const withHour = (date, hour) => {
+  const d = new Date(date);
+  d.setHours(hour, 0, 0, 0);
+  return d;
+};
+
+// Default trip: starts at the next full hour, returns the next day at the same hour.
+const defaultTrip = () => {
+  const now = new Date();
+  const next = new Date(now);
+  next.setMinutes(0, 0, 0);
+  next.setHours(now.getHours() + 1);
+  const end = new Date(next.getTime() + 24 * 60 * 60 * 1000);
+  return { start: next, startHour: next.getHours(), end, endHour: end.getHours() };
+};
+
+function Row({ icon, label, children, onPress, last }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.row, !last && { borderBottomWidth: 1, borderBottomColor: colors.border }, pressed && { opacity: 0.7 }]}
+    >
+      <View style={[styles.rowIcon, { backgroundColor: colors.primarySoft }]}>
+        <Ionicons name={icon} size={18} color={colors.primary} />
+      </View>
+      <View style={styles.rowBody}>
+        <AppText variant="caption" color="textSecondary">{label}</AppText>
+        {children}
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+    </Pressable>
+  );
+}
 
 export default function SearchScreen({ navigation, route }) {
   const { colors } = useTheme();
   const { location: currentLocation, loading: locationLoading } = useLocation();
+  const trip = useMemo(defaultTrip, []);
+
   const [selectedLocation, setSelectedLocation] = useState(null);
   const [currentAddress, setCurrentAddress] = useState('');
   const [addressLoading, setAddressLoading] = useState(false);
-  const [startDate, setStartDate] = useState(new Date());
-  const [endDate, setEndDate] = useState(new Date(Date.now() + 24 * 60 * 60 * 1000));
-  const [pickupHour, setPickupHour] = useState(9); // 9 AM
-  const [dropoffHour, setDropoffHour] = useState(17); // 5 PM
+  const [startDate, setStartDate] = useState(trip.start);
+  const [endDate, setEndDate] = useState(trip.end);
+  const [pickupHour, setPickupHour] = useState(trip.startHour);
+  const [dropoffHour, setDropoffHour] = useState(trip.endHour);
+  const [error, setError] = useState('');
+
+  // Date -> hour two-step picker
+  const [pickerStep, setPickerStep] = useState('start'); // 'start' | 'end'
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const [datePickerStep, setDatePickerStep] = useState('start'); // 'start' or 'end'
-  const [showTimePicker, setShowTimePicker] = useState(false);
-  const [timePickerMode, setTimePickerMode] = useState('pickup'); // 'pickup' or 'dropoff'
-  const [dateRangeSelected, setDateRangeSelected] = useState(false);
-  const [tempDate, setTempDate] = useState(new Date());
   const [showHourPicker, setShowHourPicker] = useState(false);
+  const [tempDate, setTempDate] = useState(new Date());
   const [selectedHour, setSelectedHour] = useState(9);
 
-  // Get address when location changes
   useEffect(() => {
     if (currentLocation && !locationLoading) {
-      fetchAddress();
+      (async () => {
+        setAddressLoading(true);
+        const address = await getAddressFromCoords(currentLocation.latitude, currentLocation.longitude);
+        setCurrentAddress(address);
+        setAddressLoading(false);
+      })();
     }
   }, [currentLocation, locationLoading]);
 
-  const fetchAddress = async () => {
-    setAddressLoading(true);
-    const address = await getAddressFromCoords(
-      currentLocation.latitude,
-      currentLocation.longitude
-    );
-    setCurrentAddress(address);
-    setAddressLoading(false);
-  };
-
-  // Handle selected location from LocationPicker
+  // Location chosen on the LocationPicker screen
   useEffect(() => {
     if (route.params?.selectedLocation) {
       setSelectedLocation(route.params.selectedLocation);
-      // Clear the parameter to avoid re-triggering
       navigation.setParams({ selectedLocation: null });
     }
   }, [route.params?.selectedLocation]);
 
-  const toLocalISO = (date, hour) => {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    const d = String(date.getDate()).padStart(2, '0');
-    const h = String(hour).padStart(2, '0');
-    return `${y}-${m}-${d}T${h}:00:00`;
+  const startDT = withHour(startDate, pickupHour);
+  const endDT = withHour(endDate, dropoffHour);
+  const tripHours = Math.max(0, Math.round((endDT - startDT) / 3600000));
+
+  const pickupLabel = selectedLocation?.name || currentAddress;
+  const pickupLoading = !selectedLocation && (locationLoading || addressLoading);
+
+  const openDatePicker = (step) => {
+    setPickerStep(step);
+    setShowDatePicker(true);
   };
 
-  const handleVehiclesSearch = () => {
+  const onDateChosen = (event, picked) => {
+    setShowDatePicker(false);
+    if (event.type === 'set' && picked) {
+      setTempDate(picked);
+      setSelectedHour(pickerStep === 'start' ? pickupHour : dropoffHour);
+      setShowHourPicker(true);
+    }
+  };
+
+  const confirmHour = () => {
+    if (pickerStep === 'start') {
+      setPickupHour(selectedHour);
+      setStartDate(tempDate);
+    } else {
+      setDropoffHour(selectedHour);
+      setEndDate(tempDate);
+    }
+    setError('');
+    setShowHourPicker(false);
+  };
+
+  const handleSearch = () => {
     const searchLocation = selectedLocation || {
       latitude: currentLocation?.latitude,
       longitude: currentLocation?.longitude,
-      name: currentAddress || 'Current Location'
+      name: currentAddress || 'Current location',
     };
 
     if (!searchLocation.latitude || !searchLocation.longitude) {
-      alert('Location not available. Please enable location services or select a location.');
+      setError('We could not find your location. Turn on location or choose a pickup place.');
       return;
     }
-
+    if (endDT <= startDT) {
+      setError('Return time must be after pickup time.');
+      return;
+    }
+    if (startDT < new Date()) {
+      setError('Pickup time is in the past. Choose a later time.');
+      return;
+    }
+    setError('');
     navigation.navigate('VehicleResults', {
       location: searchLocation,
       startDate: toLocalISO(startDate, pickupHour),
       endDate: toLocalISO(endDate, dropoffHour),
-      radiusKm: 10
+      radiusKm: 10,
     });
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView style={styles.container}>
-        {/* Current Location Display */}
-        <View style={[styles.locationHeader, { backgroundColor: colors.card }]}>
-          <Text style={[styles.locationLabel, { color: colors.textSecondary }]}>📍 Current Location</Text>
-          <Text style={[styles.currentLocation, { color: colors.text }]}>
-            {locationLoading ? 'Getting location...' : 
-             addressLoading ? 'Getting address...' :
-             currentAddress || 'Location not available'}
-          </Text>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <AppText variant="display" style={styles.title}>Find a ride</AppText>
+        <AppText color="textSecondary" style={styles.subtitle}>Pick a place and time, and we will show what is free.</AppText>
+
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Row icon="location" label="Pickup location" onPress={() => navigation.navigate('LocationPicker')}>
+            {pickupLoading ? (
+              <Skeleton width="70%" height={16} style={styles.skel} />
+            ) : (
+              <AppText variant="bodyStrong" numberOfLines={1} color={pickupLabel ? 'text' : 'textSecondary'}>
+                {pickupLabel || 'Choose a pickup place'}
+              </AppText>
+            )}
+          </Row>
+          <Row icon="calendar" label="Pickup" onPress={() => openDatePicker('start')}>
+            <AppText variant="bodyStrong">{formatDateShort(startDate)}, {formatHour(pickupHour)}</AppText>
+          </Row>
+          <Row icon="calendar-outline" label="Return" onPress={() => openDatePicker('end')} last>
+            <AppText variant="bodyStrong">{formatDateShort(endDate)}, {formatHour(dropoffHour)}</AppText>
+          </Row>
         </View>
 
-        <View style={styles.header}>
-          <Text style={[styles.title, { color: colors.text }]}>Find Your Ride</Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Choose location and dates to see available vehicles
-          </Text>
-        </View>
+        {tripHours > 0 ? (
+          <AppText variant="caption" color="textSecondary" style={styles.duration}>Trip length: {formatDuration(tripHours)}</AppText>
+        ) : null}
 
-        <View style={styles.searchCard}>
-          {/* Location Input */}
-          <TouchableOpacity 
-            style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}
-            onPress={() => navigation.navigate('LocationPicker')}
-          >
-            <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>📍 Pickup Location</Text>
-            <Text style={[styles.inputValue, { color: (selectedLocation || currentAddress) ? colors.text : colors.textSecondary }]}>
-              {selectedLocation?.name || currentAddress || 'Select location'}
-            </Text>
-          </TouchableOpacity>
+        {error ? (
+          <View style={[styles.error, { backgroundColor: colors.errorSoft }]}>
+            <Ionicons name="alert-circle" size={18} color={colors.error} />
+            <AppText variant="caption" color="error" style={styles.errorText}>{error}</AppText>
+          </View>
+        ) : null}
 
-          {/* From Date and Time */}
-          <TouchableOpacity 
-            style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}
-            onPress={() => {
-              setDatePickerStep('start');
-              setShowDatePicker(true);
-            }}
-          >
-            <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>From</Text>
-            <Text style={[styles.inputValue, { color: colors.text }]}>
-              {startDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at {pickupHour === 0 ? '12 AM' : pickupHour < 12 ? `${pickupHour} AM` : pickupHour === 12 ? '12 PM' : `${pickupHour - 12} PM`}
-            </Text>
-          </TouchableOpacity>
+        <Button title="Search vehicles" icon="search" onPress={handleSearch} style={styles.cta} />
 
-          {/* To Date and Time */}
-          <TouchableOpacity 
-            style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}
-            onPress={() => {
-              setDatePickerStep('end');
-              setShowDatePicker(true);
-            }}
-          >
-            <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>To</Text>
-            <Text style={[styles.inputValue, { color: colors.text }]}>
-              {endDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at {dropoffHour === 0 ? '12 AM' : dropoffHour < 12 ? `${dropoffHour} AM` : dropoffHour === 12 ? '12 PM' : `${dropoffHour - 12} PM`}
-            </Text>
-          </TouchableOpacity>
-
-          {/* Search Button */}
-          <TouchableOpacity 
-            style={[styles.searchButton, { backgroundColor: colors.primary }]}
-            onPress={handleVehiclesSearch}
-          >
-            <Text style={styles.searchButtonText}>🔍 Search Vehicles</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Quick Actions */}
-        <View style={styles.quickActions}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Quick Actions</Text>
-          <TouchableOpacity 
-            style={[styles.quickAction, { backgroundColor: colors.card }]}
-            onPress={() => navigation.navigate('Map')}
-          >
-            <Text style={styles.quickActionIcon}>🗺️</Text>
-            <Text style={[styles.quickActionText, { color: colors.text }]}>Browse on Map</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Date Picker */}
-        {showDatePicker && (
-          <DateTimePicker
-            value={datePickerStep === 'start' ? startDate : endDate}
-            mode="date"
-            display="default"
-            onChange={(event, selectedDate) => {
-              if (event.type === 'set' && selectedDate) {
-                setTempDate(selectedDate);
-                setTimePickerMode(datePickerStep === 'start' ? 'pickup' : 'dropoff');
-                setShowDatePicker(false);
-                setShowHourPicker(true);
-              } else {
-                setShowDatePicker(false);
-              }
-            }}
-            minimumDate={new Date()}
-          />
-        )}
-
+        <Pressable
+          onPress={() => navigation.navigate('Map')}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.mapCard, { backgroundColor: colors.primarySoft, opacity: pressed ? 0.85 : 1 }]}
+        >
+          <View style={[styles.mapIcon, { backgroundColor: colors.primary }]}>
+            <Ionicons name="map" size={22} color={colors.onPrimary} />
+          </View>
+          <View style={styles.rowBody}>
+            <AppText variant="bodyStrong">Browse on the map</AppText>
+            <AppText variant="caption" color="textSecondary">See every vehicle near you</AppText>
+          </View>
+          <Ionicons name="arrow-forward" size={20} color={colors.primary} />
+        </Pressable>
       </ScrollView>
 
-      {/* Hour Picker */}
-      {showHourPicker && (
-        <View style={styles.hourPickerModal}>
-          <View style={styles.hourPickerContent}>
-            <Text style={styles.hourPickerTitle}>Select Hour</Text>
-            <ScrollView style={styles.hourList} showsVerticalScrollIndicator={false}>
-              {Array.from({ length: 24 }, (_, i) => {
-                const hour12 = i === 0 ? 12 : i > 12 ? i - 12 : i;
-                const ampm = i < 12 ? 'AM' : 'PM';
-                const currentSelectedHour = timePickerMode === 'pickup' ? pickupHour : dropoffHour;
-                
-                return (
-                  <TouchableOpacity 
-                    key={i}
-                    style={[styles.hourOption, selectedHour === i && styles.hourOptionSelected]}
-                    onPress={() => setSelectedHour(i)}
-                  >
-                    <Text style={[styles.hourOptionText, selectedHour === i && styles.hourOptionTextSelected]}>
-                      {hour12} {ampm}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-            <View style={styles.hourPickerButtons}>
-              <TouchableOpacity 
-                style={styles.hourPickerButton}
-                onPress={() => setShowHourPicker(false)}
-              >
-                <Text style={styles.hourPickerButtonText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                style={[styles.hourPickerButton, styles.hourPickerConfirm]}
-                onPress={() => {
-                  if (timePickerMode === 'pickup') {
-                    setPickupHour(selectedHour);
-                    setStartDate(tempDate);
-                  } else {
-                    setDropoffHour(selectedHour);
-                    setEndDate(tempDate);
-                  }
-                  setShowHourPicker(false);
-                }}
-              >
-                <Text style={[styles.hourPickerButtonText, styles.hourPickerConfirmText]}>Select</Text>
-              </TouchableOpacity>
-            </View>
+      {showDatePicker && (
+        <DateTimePicker
+          value={pickerStep === 'start' ? startDate : endDate}
+          mode="date"
+          display="default"
+          minimumDate={pickerStep === 'start' ? new Date() : startDate}
+          onChange={onDateChosen}
+        />
+      )}
+
+      <Modal visible={showHourPicker} transparent animationType="slide" onRequestClose={() => setShowHourPicker(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setShowHourPicker(false)} />
+        <View style={[styles.sheet, { backgroundColor: colors.card }]}>
+          <View style={[styles.grabber, { backgroundColor: colors.border }]} />
+          <AppText variant="heading">{pickerStep === 'start' ? 'Pickup time' : 'Return time'}</AppText>
+          <AppText variant="caption" color="textSecondary" style={styles.sheetSub}>{formatDateShort(tempDate)}</AppText>
+          <View style={styles.hours}>
+            {Array.from({ length: 24 }, (_, h) => {
+              const active = h === selectedHour;
+              return (
+                <Pressable
+                  key={h}
+                  onPress={() => setSelectedHour(h)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  style={[styles.hourChip, { backgroundColor: active ? colors.primary : colors.background, borderColor: active ? colors.primary : colors.border }]}
+                >
+                  <AppText variant="label" style={{ color: active ? colors.onPrimary : colors.text }}>{formatHour(h)}</AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={styles.sheetActions}>
+            <Button title="Cancel" variant="secondary" onPress={() => setShowHourPicker(false)} style={styles.flex} />
+            <Button title="Set time" onPress={confirmHour} style={styles.flex} />
           </View>
         </View>
-      )}
-    </View>
+      </Modal>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16 },
-  locationHeader: { 
-    padding: 12, 
-    borderRadius: 8, 
-    marginTop: 40, 
-    marginBottom: 16 
-  },
-  locationLabel: { 
-    fontSize: 11, 
-    fontWeight: '600', 
-    marginBottom: 2 
-  },
-  currentLocation: { 
-    fontSize: 13, 
-    fontWeight: '500' 
-  },
-  header: { marginBottom: 24 },
-  title: { fontSize: 28, fontWeight: 'bold', marginBottom: 8 },
-  subtitle: { fontSize: 16, lineHeight: 22 },
-  searchCard: { backgroundColor: 'transparent', marginBottom: 24 },
-  inputContainer: { padding: 16, borderRadius: 12, borderWidth: 1, marginBottom: 16 },
-  inputLabel: { fontSize: 12, fontWeight: '600', marginBottom: 4 },
-  inputValue: { fontSize: 16, fontWeight: '500' },
-  hourPickerModal: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 1000,
-  },
-  hourPickerContent: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 20,
-    width: '80%',
-    maxWidth: 300,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  hourPickerTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginBottom: 16,
-    color: '#333',
-  },
-  hourList: {
-    maxHeight: 200,
-    marginBottom: 16,
-  },
-  hourOption: {
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 4,
-    alignItems: 'center',
-  },
-  hourOptionSelected: {
-    backgroundColor: '#1F5EFF',
-  },
-  hourOptionText: {
-    fontSize: 16,
-    color: '#333',
-  },
-  hourOptionTextSelected: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  hourPickerButtons: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  hourPickerButton: {
-    flex: 1,
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#e1e5e9',
-  },
-  hourPickerConfirm: {
-    backgroundColor: '#1F5EFF',
-    borderColor: '#1F5EFF',
-  },
-  hourPickerButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#666',
-  },
-  hourPickerConfirmText: {
-    color: '#fff',
-  },
-  modalContent: {
-    margin: 20,
-    borderRadius: 12,
-    padding: 20,
-    minWidth: '80%',
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginBottom: 20,
-  },
-  modalSubtitle: {
-    fontSize: 14,
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  selectedStartInfo: {
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  modalButton: {
-    flex: 1,
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    borderWidth: 1,
-  },
-  confirmButton: {
-    borderWidth: 0,
-  },
-  modalButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  searchButton: { padding: 16, borderRadius: 12, alignItems: 'center' },
-  searchButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
-  quickActions: { marginBottom: 24 },
-  sectionTitle: { fontSize: 18, fontWeight: '600', marginBottom: 12 },
-  quickAction: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 12 },
-  quickActionIcon: { fontSize: 24, marginRight: 12 },
-  quickActionText: { fontSize: 16, fontWeight: '500' },
+  container: { flex: 1 },
+  content: { padding: 24, paddingTop: 20 },
+  title: { marginBottom: 8 },
+  subtitle: { marginBottom: 24, maxWidth: 320 },
+  card: { borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', padding: 14 },
+  rowIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  rowBody: { flex: 1 },
+  skel: { marginTop: 4 },
+  duration: { marginTop: 12, marginLeft: 4 },
+  error: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: radius.md, marginTop: 12 },
+  errorText: { marginLeft: 8, flex: 1 },
+  cta: { marginTop: 20 },
+  mapCard: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: radius.lg, marginTop: 24 },
+  mapIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(8,16,36,0.45)' },
+  sheet: { borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: 24, paddingBottom: 32 },
+  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: 16 },
+  sheetSub: { marginTop: 2, marginBottom: 16 },
+  hours: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  hourChip: { width: '23%', paddingVertical: 11, borderRadius: radius.sm, borderWidth: 1, alignItems: 'center' },
+  sheetActions: { flexDirection: 'row', gap: 12, marginTop: 20 },
+  flex: { flex: 1 },
 });

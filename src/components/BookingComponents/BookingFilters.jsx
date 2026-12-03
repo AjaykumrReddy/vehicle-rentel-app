@@ -1,92 +1,41 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
+import { radius } from '../../theme/tokens';
+import AppText from '../ui/AppText';
 
 export default function BookingFilters({ filters, activeFilter, onFilterChange }) {
   const { colors } = useTheme();
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView 
-        horizontal 
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filtersContainer}
-      >
-        {filters.map((filter) => (
-          <TouchableOpacity
-            key={filter.key}
-            style={[
-              styles.filterButton,
-              {
-                backgroundColor: activeFilter === filter.key ? colors.primary : colors.card,
-                borderColor: colors.border,
-              }
-            ]}
-            onPress={() => onFilterChange(filter.key)}
-          >
-            <Text style={[
-              styles.filterLabel,
-              { color: activeFilter === filter.key ? '#fff' : colors.text }
-            ]}>
-              {filter.label}
-            </Text>
-            {filter.count > 0 && (
-              <View style={[
-                styles.countBadge,
-                { 
-                  backgroundColor: activeFilter === filter.key 
-                    ? 'rgba(255,255,255,0.2)' 
-                    : colors.primary + '20'
-                }
-              ]}>
-                <Text style={[
-                  styles.countText,
-                  { 
-                    color: activeFilter === filter.key ? '#fff' : colors.primary 
-                  }
-                ]}>
-                  {filter.count}
-                </Text>
-              </View>
-            )}
-          </TouchableOpacity>
-        ))}
+    <View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+        {filters.map((f) => {
+          const active = activeFilter === f.key;
+          return (
+            <Pressable
+              key={f.key}
+              onPress={() => onFilterChange(f.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              style={[styles.chip, { backgroundColor: active ? colors.primary : colors.card, borderColor: active ? colors.primary : colors.border }]}
+            >
+              <AppText variant="label" style={{ color: active ? colors.onPrimary : colors.text }}>{f.label}</AppText>
+              {f.count > 0 ? (
+                <View style={[styles.count, { backgroundColor: active ? 'rgba(255,255,255,0.25)' : colors.primarySoft }]}>
+                  <AppText variant="caption" style={{ color: active ? colors.onPrimary : colors.primary, fontWeight: '700' }}>{f.count}</AppText>
+                </View>
+              ) : null}
+            </Pressable>
+          );
+        })}
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    paddingVertical: 12,
-  },
-  filtersContainer: {
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  filterButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    gap: 6,
-  },
-  filterLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  countBadge: {
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-  },
-  countText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
+  row: { paddingHorizontal: 20, paddingVertical: 4, gap: 8 },
+  chip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 38, borderRadius: radius.pill, borderWidth: 1 },
+  count: { marginLeft: 8, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
 });
