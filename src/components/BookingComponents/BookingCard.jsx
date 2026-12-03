@@ -68,7 +68,7 @@ export default function BookingCard({ booking, onPress, onCancel, onChat, onPaym
     if (isPending) return '#FF8800';
     if (needsPayment) return '#FF6B35';
     if (isConfirmed && isPaid) return '#00C851';
-    if (isActive) return '#007AFF';
+    if (isActive) return '#1F5EFF';
     if (isCompleted) return '#6C757D';
     return colors.textSecondary;
   };

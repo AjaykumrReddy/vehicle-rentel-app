@@ -12,7 +12,11 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.vehiclerental.app"
+      "package": "com.vehiclerental.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1F5EFF"
+      }
     },
     "plugins": [
       [
@@ -23,7 +27,10 @@
             "enableProguardInReleaseBuilds": true,
             "enableSeparateBuildPerCPUArchitecture": true,
             "packagingOptions": {
-              "pickFirst": ["**/libc++_shared.so", "**/libjsc.so"]
+              "pickFirst": [
+                "**/libc++_shared.so",
+                "**/libjsc.so"
+              ]
             }
           }
         }
@@ -35,6 +42,12 @@
       "eas": {
         "projectId": "e9524015-d7c1-44ee-931b-2152cab21597"
       }
+    },
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1F5EFF"
     }
   }
 }

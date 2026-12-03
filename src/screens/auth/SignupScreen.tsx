@@ -1,187 +1,160 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { sendOTP, registerUser } from '../../api/authService';
-import { ActivityIndicator } from 'react-native';
+import { getErrorMessage } from '../../utils/errors';
+import AppText from '../../components/ui/AppText';
+import Button from '../../components/ui/Button';
+import TextField from '../../components/ui/TextField';
+import BackButton from '../../components/ui/BackButton';
+import { radius } from '../../theme/tokens';
+
+type UserType = 'rider' | 'owner';
+
+const ROLES: { type: UserType; icon: keyof typeof Ionicons.glyphMap; title: string; desc: string }[] = [
+  { type: 'rider', icon: 'car-sport', title: 'Rent a vehicle', desc: 'Book bikes, scooters and cars' },
+  { type: 'owner', icon: 'cash', title: 'Rent out mine', desc: 'Earn from your own vehicle' },
+];
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function SignupScreen({ navigation }: { navigation: any }) {
   const { colors } = useTheme();
+  const [userType, setUserType] = useState<UserType | null>(null);
   const [name, setName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [email, setEmail] = useState('');
-  const [userType, setUserType] = useState<'rider' | 'owner' | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  
+  const [errors, setErrors] = useState<{ name?: string; phone?: string; email?: string; form?: string }>({});
 
-  const handleSignup = async() => {
-    if (!userType || !name || phoneNumber.length !== 10) {
-      setError('Please fill all required fields');
-      return;
-    }
+  const validate = () => {
+    const next: typeof errors = {};
+    if (!name.trim()) next.name = 'Enter your full name.';
+    if (!/^[6-9]\d{9}$/.test(phoneNumber)) next.phone = 'Enter a valid 10-digit mobile number.';
+    if (email && !EMAIL_REGEX.test(email)) next.email = 'Enter a valid email address.';
+    if (!userType) next.form = 'Choose how you want to use the app.';
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
 
+  const handleSignup = async () => {
+    if (!validate()) return;
     setLoading(true);
-    setError('');
-
     try {
-      // Step 1: Create user in DB (unverified)
+      // Step 1: create the (unverified) user
       const registerData = await registerUser({
         phone_number: phoneNumber,
-        full_name: name,
-        email: email || null,
-        user_type: userType
+        full_name: name.trim(),
+        email: email.trim() || null,
+        user_type: userType as UserType,
       });
-
-      console.log('User created:', registerData);
-
-      // Step 2: Send OTP
+      // Step 2: send the one-time code
       await sendOTP(phoneNumber);
-      
-      // Step 3: Navigate to OTP verification
+      // Step 3: verify it
       navigation.navigate('OTPVerification', {
         mobile: `+91${phoneNumber}`,
         phoneNumber,
         userId: registerData.id,
-        name,
-        email: email || '',
+        name: name.trim(),
+        email: email.trim(),
         userType,
-        isSignup: true
+        isSignup: true,
       });
     } catch (err: any) {
-      console.error('Signup error:', err);
-      const errorMessage = err.response?.data?.detail || err.message || 'Failed to create account. Please try again.';
-      setError(errorMessage);
+      setErrors({ form: getErrorMessage(err, 'Could not create your account. Try again.') });
     } finally {
       setLoading(false);
     }
   };
 
+  const clear = (key: keyof typeof errors) => errors[key] && setErrors((e) => ({ ...e, [key]: undefined, form: undefined }));
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <KeyboardAvoidingView 
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardView}
-      >
-        <ScrollView 
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <BackButton onPress={() => navigation.goBack()} />
+
           <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.text }]}>Create Account</Text>
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>Choose how you want to use the app</Text>
+            <AppText variant="display">Create your account</AppText>
+            <AppText color="textSecondary" style={styles.subtitle}>You can change how you use the app later.</AppText>
           </View>
 
-          {/* User Type Selection */}
-          <View style={styles.userTypeContainer}>
-            <TouchableOpacity
-              style={[
-                styles.userTypeCard,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-                userType === 'rider' && { borderColor: colors.primary, backgroundColor: colors.primary + '10' }
-              ]}
-              onPress={() => setUserType('rider')}
-            >
-              <Text style={styles.userTypeIcon}>🚗</Text>
-              <Text style={[styles.userTypeTitle, { color: colors.text }]}>I want to rent vehicles</Text>
-              <Text style={[styles.userTypeDesc, { color: colors.textSecondary }]}>Book cars, bikes, and scooters</Text>
-              {userType === 'rider' && <Text style={[styles.selectedIndicator, { color: colors.primary }]}>✓</Text>}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.userTypeCard,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-                userType === 'owner' && { borderColor: colors.primary, backgroundColor: colors.primary + '10' }
-              ]}
-              onPress={() => setUserType('owner')}
-            >
-              <Text style={styles.userTypeIcon}>💰</Text>
-              <Text style={[styles.userTypeTitle, { color: colors.text }]}>I want to rent out my vehicle</Text>
-              <Text style={[styles.userTypeDesc, { color: colors.textSecondary }]}>Earn money from your vehicle</Text>
-              {userType === 'owner' && <Text style={[styles.selectedIndicator, { color: colors.primary }]}>✓</Text>}
-            </TouchableOpacity>
+          <View style={styles.roles}>
+            {ROLES.map((r) => {
+              const selected = userType === r.type;
+              return (
+                <Pressable
+                  key={r.type}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  onPress={() => { setUserType(r.type); clear('form'); }}
+                  style={[
+                    styles.role,
+                    {
+                      backgroundColor: selected ? colors.primarySoft : colors.surface,
+                      borderColor: selected ? colors.primary : colors.border,
+                      borderWidth: selected ? 1.5 : 1,
+                    },
+                  ]}
+                >
+                  <View style={[styles.roleIcon, { backgroundColor: selected ? colors.primary : colors.primarySoft }]}>
+                    <Ionicons name={r.icon} size={20} color={selected ? colors.onPrimary : colors.primary} />
+                  </View>
+                  <AppText variant="bodyStrong" style={styles.roleTitle}>{r.title}</AppText>
+                  <AppText variant="caption" color="textSecondary">{r.desc}</AppText>
+                </Pressable>
+              );
+            })}
           </View>
 
-          <View style={styles.form}>
-            <View style={styles.inputContainer}>
-              <TextInput
-                style={[styles.input, { backgroundColor: colors.surface, color: colors.text, borderColor: colors.border }]}
-                placeholder="Full Name"
-                placeholderTextColor={colors.textSecondary}
-                value={name}
-                onChangeText={setName}
-                autoCapitalize="words"
-              />
+          <TextField
+            label="Full name"
+            placeholder="As on your driving licence"
+            value={name}
+            onChangeText={(t) => { setName(t); clear('name'); }}
+            autoCapitalize="words"
+            textContentType="name"
+            error={errors.name}
+          />
+          <TextField
+            label="Mobile number"
+            prefix="+91"
+            placeholder="98765 43210"
+            value={phoneNumber}
+            onChangeText={(t) => { setPhoneNumber(t.replace(/\D/g, '').slice(0, 10)); clear('phone'); }}
+            keyboardType="phone-pad"
+            maxLength={10}
+            error={errors.phone}
+          />
+          <TextField
+            label="Email"
+            optional
+            placeholder="you@example.com"
+            value={email}
+            onChangeText={(t) => { setEmail(t); clear('email'); }}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            error={errors.email}
+          />
+
+          {errors.form ? (
+            <View style={[styles.formError, { backgroundColor: colors.errorSoft }]}>
+              <Ionicons name="alert-circle" size={18} color={colors.error} />
+              <AppText variant="caption" color="error" style={styles.formErrorText}>{errors.form}</AppText>
             </View>
+          ) : null}
 
-            <View style={styles.inputContainer}>
-              <View style={styles.phoneInputContainer}>
-                <Text style={[styles.countryCode, { color: colors.text }]}>+91</Text>
-                <TextInput
-                  style={[styles.phoneInput, { backgroundColor: colors.surface, color: colors.text, borderColor: colors.border }]}
-                  placeholder="Phone Number"
-                  placeholderTextColor={colors.textSecondary}
-                  value={phoneNumber}
-                  onChangeText={(text) => setPhoneNumber(text.replace(/[^0-9]/g, ''))}
-                  keyboardType="phone-pad"
-                  maxLength={10}
-                />
-              </View>
-            </View>
-
-            <View style={styles.inputContainer}>
-              <TextInput
-                style={[styles.input, { backgroundColor: colors.surface, color: colors.text, borderColor: colors.border }]}
-                placeholder="Email (Optional)"
-                placeholderTextColor={colors.textSecondary}
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
-            </View>
-
-            <TouchableOpacity 
-              style={[
-                styles.signupButton, 
-                { backgroundColor: colors.primary },
-                (loading || !userType || !name || phoneNumber.length !== 10) && { opacity: 0.5 }
-              ]} 
-              onPress={handleSignup}
-              disabled={loading || !userType || !name || phoneNumber.length !== 10}
-            >
-              {loading ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.signupButtonText}>Continue with OTP</Text>
-              )}
-            </TouchableOpacity>
-
-            {error ? (
-              <Text style={[styles.errorText, { color: colors.error }]}>{error}</Text>
-            ) : (
-              <Text style={[styles.otpInfo, { color: colors.textSecondary }]}>
-                We'll send you a verification code
-              </Text>
-            )}
-          </View>
+          <Button title="Continue" onPress={handleSignup} loading={loading} style={styles.cta} />
 
           <View style={styles.footer}>
-            <Text style={[styles.footerText, { color: colors.textSecondary }]}>Already have an account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-              <Text style={[styles.signInText, { color: colors.primary }]}>Sign In</Text>
-            </TouchableOpacity>
+            <AppText color="textSecondary">Already have an account? </AppText>
+            <Pressable onPress={() => navigation.navigate('Login')} hitSlop={10} accessibilityRole="link">
+              <AppText variant="bodyStrong" color="primary">Log in</AppText>
+            </Pressable>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -190,140 +163,17 @@ export default function SignupScreen({ navigation }: { navigation: any }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  keyboardView: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 24,
-    paddingVertical: 20,
-  },
-  header: {
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1a1a1a',
-    marginBottom: 6,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: '#666',
-    textAlign: 'center',
-  },
-  userTypeContainer: {
-    marginBottom: 24,
-    gap: 12,
-  },
-  userTypeCard: {
-    backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: '#e1e5e9',
-    alignItems: 'center',
-    position: 'relative',
-  },
-  userTypeIcon: {
-    fontSize: 24,
-    marginBottom: 6,
-  },
-  userTypeTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1a1a1a',
-    marginBottom: 2,
-    textAlign: 'center',
-  },
-  userTypeDesc: {
-    fontSize: 12,
-    color: '#666',
-    textAlign: 'center',
-  },
-  selectedIndicator: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  form: {
-    marginBottom: 20,
-  },
-  inputContainer: {
-    marginBottom: 12,
-  },
-  phoneInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#e1e5e9',
-    paddingLeft: 16,
-  },
-  countryCode: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginRight: 8,
-  },
-  phoneInput: {
-    flex: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 14,
-    fontSize: 16,
-    borderWidth: 0,
-  },
-  input: {
-    backgroundColor: '#fff',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 10,
-    fontSize: 16,
-    borderWidth: 1,
-    borderColor: '#e1e5e9',
-  },
-  signupButton: {
-    backgroundColor: '#007AFF',
-    paddingVertical: 14,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  signupButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  otpInfo: {
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 12,
-  },
-  errorText: {
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 12,
-    color: '#ff4444',
-  },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  footerText: {
-    color: '#666',
-    fontSize: 14,
-  },
-  signInText: {
-    color: '#007AFF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
+  container: { flex: 1 },
+  flex: { flex: 1 },
+  content: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32 },
+  header: { marginTop: 24, marginBottom: 24 },
+  subtitle: { marginTop: 8 },
+  roles: { flexDirection: 'row', gap: 12, marginBottom: 24 },
+  role: { flex: 1, borderRadius: radius.lg, padding: 14 },
+  roleIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  roleTitle: { marginBottom: 2 },
+  formError: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: radius.md, marginBottom: 8 },
+  formErrorText: { marginLeft: 8, flex: 1 },
+  cta: { marginTop: 8 },
+  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 24 },
 });

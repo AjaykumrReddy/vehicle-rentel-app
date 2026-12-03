@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#007AFF',
+    borderColor: '#1F5EFF',
     borderStyle: 'dashed',
     alignItems: 'center',
     marginBottom: 24,
@@ -364,7 +364,7 @@ const styles = StyleSheet.create({
   addPhotoText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#007AFF',
+    color: '#1F5EFF',
     marginBottom: 4,
   },
   addPhotoSubtext: {
@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
     color: '#666',
   },
   submitButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#1F5EFF',
     paddingVertical: 16,
     borderRadius: 8,
     alignItems: 'center',

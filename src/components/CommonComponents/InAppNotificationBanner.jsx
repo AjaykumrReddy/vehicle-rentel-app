@@ -11,7 +11,7 @@ export default function InAppNotificationBanner() {
 
   const getNotificationColor = (type) => {
     switch (type) {
-      case 'booking_request': return '#007AFF';
+      case 'booking_request': return '#1F5EFF';
       case 'booking_status': return '#00C851';
       case 'test': return '#FF8800';
       default: return colors.primary;

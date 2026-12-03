@@ -175,7 +175,7 @@ export default function InAppNotificationTestScreen() {
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.testButton, { backgroundColor: '#007AFF' }]}
+          style={[styles.testButton, { backgroundColor: '#1F5EFF' }]}
           onPress={handleSendTestNotification}
           disabled={!isInitialized}
         >

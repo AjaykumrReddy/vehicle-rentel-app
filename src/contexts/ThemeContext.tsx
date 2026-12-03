@@ -13,33 +13,48 @@ interface ThemeContextType {
     textSecondary: string;
     border: string;
     primary: string;
+    primarySoft: string;
+    onPrimary: string;
+    accent: string;
     success: string;
     error: string;
+    errorSoft: string;
+    inputBg: string;
   };
 }
 
 const lightColors = {
-  background: '#f8f9fa',
-  surface: '#fff',
-  card: '#fff',
-  text: '#333',
-  textSecondary: '#666',
-  border: '#e9ecef',
-  primary: '#007AFF',
-  success: '#00C851',
-  error: '#ff4444',
+  background: '#F6F8FC',
+  surface: '#FFFFFF',
+  card: '#FFFFFF',
+  text: '#0E1B33',
+  textSecondary: '#5B6B85',
+  border: '#E3E9F3',
+  primary: '#1F5EFF',
+  primarySoft: '#E8EFFF',
+  onPrimary: '#FFFFFF',
+  accent: '#FFB020',
+  success: '#12A150',
+  error: '#E5484D',
+  errorSoft: '#FDECEC',
+  inputBg: '#FFFFFF',
 };
 
 const darkColors = {
-  background: '#121212',
-  surface: '#1e1e1e',
-  card: '#1e1e1e',
-  text: '#ffffff',
-  textSecondary: '#b3b3b3',
-  border: '#333333',
-  primary: '#0A84FF',
+  background: '#0A1020',
+  surface: '#121B30',
+  card: '#121B30',
+  text: '#EEF3FF',
+  textSecondary: '#9AA8C4',
+  border: '#1F2B47',
+  primary: '#5B8CFF',
+  primarySoft: '#16254A',
+  onPrimary: '#0A1020',
+  accent: '#FFB020',
   success: '#30D158',
-  error: '#FF453A',
+  error: '#FF6B70',
+  errorSoft: '#3A1519',
+  inputBg: '#121B30',
 };
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);

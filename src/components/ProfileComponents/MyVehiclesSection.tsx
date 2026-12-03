@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   },
   addVehicleText: {
     fontSize: 14,
-    color: '#007AFF',
+    color: '#1F5EFF',
     fontWeight: '500',
   },
   vehicleItem: {

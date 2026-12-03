@@ -515,7 +515,7 @@ const styles = StyleSheet.create({
   },
   backIcon: {
     fontSize: 24,
-    color: '#007AFF',
+    color: '#1F5EFF',
   },
   headerTitle: {
     fontSize: 18,
@@ -524,7 +524,7 @@ const styles = StyleSheet.create({
   },
   saveText: {
     fontSize: 16,
-    color: '#007AFF',
+    color: '#1F5EFF',
     fontWeight: '600',
   },
   saveTextDisabled: {
@@ -697,7 +697,7 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   addSlotButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#1F5EFF',
     borderRadius: 12,
     padding: 16,
     alignItems: 'center',
@@ -770,7 +770,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   hourOptionSelected: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#1F5EFF',
   },
   hourOptionText: {
     fontSize: 16,
@@ -793,8 +793,8 @@ const styles = StyleSheet.create({
     borderColor: '#e1e5e9',
   },
   hourPickerConfirm: {
-    backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
+    backgroundColor: '#1F5EFF',
+    borderColor: '#1F5EFF',
   },
   hourPickerButtonText: {
     fontSize: 14,

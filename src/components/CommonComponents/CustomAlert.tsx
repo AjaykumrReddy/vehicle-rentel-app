@@ -49,7 +49,7 @@ export default function CustomAlert({
       case 'success': return '#28a745';
       case 'error': return '#dc3545';
       case 'warning': return '#ffc107';
-      default: return '#007AFF';
+      default: return '#1F5EFF';
     }
   };
 
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
   },
   button: {
     flex: 1,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#1F5EFF',
     paddingVertical: 14,
     borderRadius: 10,
     alignItems: 'center',

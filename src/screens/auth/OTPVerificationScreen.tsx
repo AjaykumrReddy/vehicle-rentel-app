@@ -1,269 +1,171 @@
-import React, { useState, useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  Alert,
-  ActivityIndicator,
-  Keyboard,
-} from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
-import { sendOTP, verifyOTP, registerUser } from '../../api/authService';
+import { sendOTP, verifyOTP } from '../../api/authService';
 import { storeAuthData } from '../../utils/storage';
+import { useTheme } from '../../contexts/ThemeContext';
+import { getErrorMessage } from '../../utils/errors';
+import AppText from '../../components/ui/AppText';
+import Button from '../../components/ui/Button';
+import BackButton from '../../components/ui/BackButton';
+import { fonts, radius } from '../../theme/tokens';
 
-export default function OTPVerificationScreen({ navigation, route }: { navigation: any, route: any }) {
+const OTP_LENGTH = 6;
+const RESEND_SECONDS = 30;
+
+const formatPhone = (phone: string): string => {
+  if (phone.startsWith('+91') && phone.length >= 13) {
+    const n = phone.slice(3);
+    return `+91 ${n.slice(0, 5)} ${n.slice(5)}`;
+  }
+  return phone;
+};
+
+export default function OTPVerificationScreen({ navigation, route }: { navigation: any; route: any }) {
+  const { colors } = useTheme();
+  const { mobile = '', phoneNumber = '' } = route.params || {};
+  const phone: string = mobile || phoneNumber;
+
   const [otp, setOtp] = useState('');
-  const [timer, setTimer] = useState(30);
+  const [timer, setTimer] = useState(RESEND_SECONDS);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState('');
-  const { mobile = '', phoneNumber = '', name = '', email = '', userType = '', isSignup = false, userId = '' } = route.params || {};
-  const phone = mobile || phoneNumber;
-  const otpInputRef = useRef<TextInput>(null);
+  const [notice, setNotice] = useState('');
+  const inputRef = useRef<TextInput>(null);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setTimer((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(interval);
+    const id = setInterval(() => setTimer((t) => (t > 0 ? t - 1 : 0)), 1000);
+    return () => clearInterval(id);
   }, []);
 
-  useEffect(() => {
-    // Auto-focus OTP input
-    setTimeout(() => otpInputRef.current?.focus(), 500);
-  }, []);
-
-  const formatOTP = (text: string): string => {
-    return text.replace(/\D/g, '').slice(0, 6);
-  };
-
-  const handleOTPChange = (text: string) => {
-    const formatted = formatOTP(text);
-    setOtp(formatted);
-    if (error) setError('');
-    
-    // Auto-verify when 6 digits are entered
-    if (formatted.length === 6) {
-      Keyboard.dismiss();
-      setTimeout(() => handleVerifyOTP(formatted), 300);
-    }
-  };
-
-  const handleVerifyOTP = async (otpCode?: string) => {
-    const codeToVerify = otpCode || otp;
-    
-    if (codeToVerify.length !== 6) {
-      setError('Please enter a valid 6-digit OTP');
-      return;
-    }
-
+  const verify = async (code: string) => {
+    if (code.length !== OTP_LENGTH || loading) return;
     setLoading(true);
     setError('');
-
     try {
-      const phoneNum = phone.replace('+91', '').replace(/\D/g, '');
-      
-      // Verify OTP and update is_verified to true
-      const authResponse = await verifyOTP(phoneNum, codeToVerify);
+      const digits = phone.replace('+91', '').replace(/\D/g, '');
+      const authResponse = await verifyOTP(digits, code);
       await storeAuthData(authResponse);
-      
-      navigation.navigate('MainTabs');
+      navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Invalid OTP. Please try again.';
-      setError(errorMessage);
+      setError(getErrorMessage(err, 'That code did not work. Try again.'));
       setOtp('');
-      otpInputRef.current?.focus();
+      inputRef.current?.focus();
     } finally {
       setLoading(false);
     }
   };
 
-  const handleResendOTP = async () => {
+  const handleChange = (text: string) => {
+    const code = text.replace(/\D/g, '').slice(0, OTP_LENGTH);
+    setOtp(code);
+    if (error) setError('');
+    if (notice) setNotice('');
+    if (code.length === OTP_LENGTH) {
+      Keyboard.dismiss();
+      verify(code);
+    }
+  };
+
+  const handleResend = async () => {
     setResending(true);
     setError('');
-    
     try {
-      const phoneNumber = phone.replace('+91', '').replace(/\D/g, '');
-      await sendOTP(phoneNumber);
-      setTimer(30);
-      Alert.alert('OTP Sent', `A new OTP has been sent to ${phone}`);
+      await sendOTP(phone.replace('+91', '').replace(/\D/g, ''));
+      setTimer(RESEND_SECONDS);
+      setNotice('New code sent.');
     } catch (err: any) {
-      const errorMessage = err.response?.data?.message || 'Failed to resend OTP. Please try again.';
-      setError(errorMessage);
+      setError(getErrorMessage(err, 'Could not resend the code. Try again.'));
     } finally {
       setResending(false);
     }
   };
 
-  const formatPhoneNumber = (phone: string): string => {
-    if (!phone) return '';
-    if (phone.startsWith('+91')) {
-      const number = phone.slice(3);
-      return `+91 ${number.slice(0, 5)} ${number.slice(5)}`;
-    }
-    return phone;
-  };
+  const boxes = Array.from({ length: OTP_LENGTH });
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <BackButton onPress={() => navigation.goBack()} />
+
         <View style={styles.header}>
-          <Text style={styles.title}>Verify OTP</Text>
-          <Text style={styles.subtitle}>
-            Enter the 6-digit code sent to
-          </Text>
-          <Text style={styles.phoneNumber}>{formatPhoneNumber(phone)}</Text>
+          <AppText variant="display">Enter the code</AppText>
+          <AppText color="textSecondary" style={styles.subtitle}>
+            We sent a 6-digit code to{' '}
+            <AppText variant="bodyStrong">{formatPhone(phone)}</AppText>
+          </AppText>
+          <Pressable onPress={() => navigation.goBack()} hitSlop={10} accessibilityRole="link">
+            <AppText variant="bodyStrong" color="primary" style={styles.change}>Change number</AppText>
+          </Pressable>
         </View>
 
-        <View style={styles.form}>
-          <View style={styles.inputContainer}>
-            <TextInput
-              ref={otpInputRef}
-              style={[styles.otpInput, error ? styles.otpInputError : null]}
-              placeholder="000000"
-              placeholderTextColor="#ccc"
-              value={otp}
-              onChangeText={handleOTPChange}
-              keyboardType="number-pad"
-              maxLength={6}
-              textAlign="center"
-              editable={!loading}
-              autoFocus
-            />
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        {/* Six visible boxes; one hidden input captures the digits (also supports SMS autofill) */}
+        <Pressable onPress={() => inputRef.current?.focus()} accessibilityLabel="One-time code">
+          <View style={styles.boxes}>
+            {boxes.map((_, i) => {
+              const filled = i < otp.length;
+              const active = i === Math.min(otp.length, OTP_LENGTH - 1) && !loading;
+              return (
+                <View
+                  key={i}
+                  style={[
+                    styles.box,
+                    {
+                      backgroundColor: colors.inputBg,
+                      borderColor: error ? colors.error : active ? colors.primary : colors.border,
+                      borderWidth: active || error ? 1.5 : 1,
+                    },
+                  ]}
+                >
+                  <AppText style={styles.digit}>{filled ? otp[i] : ''}</AppText>
+                </View>
+              );
+            })}
           </View>
+          <TextInput
+            ref={inputRef}
+            value={otp}
+            onChangeText={handleChange}
+            keyboardType="number-pad"
+            maxLength={OTP_LENGTH}
+            textContentType="oneTimeCode"
+            autoComplete="sms-otp"
+            editable={!loading}
+            autoFocus
+            caretHidden
+            style={styles.hiddenInput}
+          />
+        </Pressable>
 
-          <TouchableOpacity 
-            style={[styles.verifyButton, (otp.length !== 6 || loading) && styles.verifyButtonDisabled]} 
-            onPress={() => handleVerifyOTP()}
-            disabled={otp.length !== 6 || loading}
-          >
-            {loading ? (
-              <ActivityIndicator color="#fff" size="small" />
-            ) : (
-              <Text style={styles.verifyButtonText}>Verify OTP</Text>
-            )}
-          </TouchableOpacity>
+        {error ? <AppText variant="caption" color="error" style={styles.message}>{error}</AppText> : null}
+        {notice && !error ? <AppText variant="caption" color="success" style={styles.message}>{notice}</AppText> : null}
 
-          <View style={styles.resendContainer}>
-            {timer > 0 ? (
-              <Text style={styles.timerText}>Resend OTP in {timer}s</Text>
-            ) : (
-              <TouchableOpacity onPress={handleResendOTP} disabled={resending}>
-                {resending ? (
-                  <ActivityIndicator color="#007AFF" size="small" />
-                ) : (
-                  <Text style={styles.resendText}>Resend OTP</Text>
-                )}
-              </TouchableOpacity>
-            )}
-          </View>
+        <Button title="Verify" onPress={() => verify(otp)} loading={loading} disabled={otp.length !== OTP_LENGTH} style={styles.verify} />
+
+        <View style={styles.resend}>
+          {timer > 0 ? (
+            <AppText color="textSecondary">Resend code in 0:{String(timer).padStart(2, '0')}</AppText>
+          ) : (
+            <Button title="Resend code" variant="ghost" onPress={handleResend} loading={resending} />
+          )}
         </View>
-
-        <TouchableOpacity 
-          style={styles.backButton} 
-          onPress={() => navigation.goBack()}
-        >
-          <Text style={styles.backButtonText}>← Change Mobile Number</Text>
-        </TouchableOpacity>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: 24,
-    justifyContent: 'center',
-  },
-  header: {
-    alignItems: 'center',
-    marginBottom: 48,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#1a1a1a',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#666',
-    textAlign: 'center',
-    marginBottom: 4,
-  },
-  phoneNumber: {
-    fontSize: 16,
-    color: '#333',
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  form: {
-    marginBottom: 32,
-  },
-  inputContainer: {
-    marginBottom: 24,
-  },
-  otpInput: {
-    backgroundColor: '#fff',
-    paddingHorizontal: 16,
-    paddingVertical: 20,
-    borderRadius: 12,
-    fontSize: 24,
-    borderWidth: 1,
-    borderColor: '#e1e5e9',
-    letterSpacing: 8,
-    fontWeight: '600',
-  },
-  otpInputError: {
-    borderColor: '#ff4444',
-  },
-  errorText: {
-    color: '#ff4444',
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  verifyButton: {
-    backgroundColor: '#007AFF',
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  verifyButtonDisabled: {
-    backgroundColor: '#ccc',
-  },
-  verifyButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  resendContainer: {
-    alignItems: 'center',
-    marginTop: 24,
-  },
-  timerText: {
-    color: '#666',
-    fontSize: 14,
-  },
-  resendText: {
-    color: '#007AFF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  backButton: {
-    alignItems: 'center',
-  },
-  backButtonText: {
-    color: '#007AFF',
-    fontSize: 14,
-  },
+  container: { flex: 1 },
+  content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 24 },
+  header: { marginTop: 28, marginBottom: 32 },
+  subtitle: { marginTop: 10 },
+  change: { marginTop: 6 },
+  boxes: { flexDirection: 'row', justifyContent: 'space-between' },
+  box: { width: 48, height: 58, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  digit: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 30 },
+  hiddenInput: { position: 'absolute', opacity: 0, width: '100%', height: '100%' },
+  message: { marginTop: 12 },
+  verify: { marginTop: 24 },
+  resend: { alignItems: 'center', marginTop: 20 },
 });

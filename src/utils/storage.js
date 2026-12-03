@@ -41,3 +41,21 @@ export const clearAuthData = async () => {
     console.error('Error clearing auth data:', error);
   }
 };
+
+const ONBOARDING_KEY = 'has_seen_onboarding';
+
+export const hasSeenOnboarding = async () => {
+  try {
+    return (await AsyncStorage.getItem(ONBOARDING_KEY)) === 'true';
+  } catch (error) {
+    return false;
+  }
+};
+
+export const markOnboardingSeen = async () => {
+  try {
+    await AsyncStorage.setItem(ONBOARDING_KEY, 'true');
+  } catch (error) {
+    console.error('Error saving onboarding flag:', error);
+  }
+};

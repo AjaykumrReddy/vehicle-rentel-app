@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
     margin: 20,
     minWidth: '90%',
     borderWidth: 2,
-    borderColor: '#007AFF',
+    borderColor: '#1F5EFF',
   },
   header: {
     alignItems: 'center',

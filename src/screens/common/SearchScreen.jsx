@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   hourOptionSelected: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#1F5EFF',
   },
   hourOptionText: {
     fontSize: 16,
@@ -324,8 +324,8 @@ const styles = StyleSheet.create({
     borderColor: '#e1e5e9',
   },
   hourPickerConfirm: {
-    backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
+    backgroundColor: '#1F5EFF',
+    borderColor: '#1F5EFF',
   },
   hourPickerButtonText: {
     fontSize: 14,

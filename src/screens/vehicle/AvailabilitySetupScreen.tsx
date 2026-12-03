@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   },
   skipText: {
     fontSize: 16,
-    color: '#007AFF',
+    color: '#1F5EFF',
     fontWeight: '500',
   },
   content: {
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#1F5EFF',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
@@ -286,13 +286,13 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#007AFF20',
+    borderColor: '#1F5EFF20',
     marginBottom: 30,
   },
   infoTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#007AFF',
+    color: '#1F5EFF',
     marginBottom: 8,
   },
   infoText: {
@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   submitButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#1F5EFF',
     paddingVertical: 16,
     borderRadius: 8,
     alignItems: 'center',

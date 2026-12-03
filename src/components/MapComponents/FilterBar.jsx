@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   filterChipActive: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#1F5EFF',
   },
   filterText: {
     color: '#333',

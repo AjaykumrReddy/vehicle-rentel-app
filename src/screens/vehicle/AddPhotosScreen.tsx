@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
   },
   skipText: {
     fontSize: 16,
-    color: '#007AFF',
+    color: '#1F5EFF',
     fontWeight: '500',
   },
   content: {
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#1F5EFF',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   submitButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#1F5EFF',
     paddingVertical: 16,
     borderRadius: 8,
     alignItems: 'center',
@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#007AFF',
+    borderColor: '#1F5EFF',
     borderStyle: 'dashed',
     alignItems: 'center',
     marginBottom: 30,
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
   addPhotoText: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#007AFF',
+    color: '#1F5EFF',
     marginBottom: 4,
   },
   addPhotoSubtext: {

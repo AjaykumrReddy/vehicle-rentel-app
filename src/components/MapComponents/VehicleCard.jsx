@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   actionButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#1F5EFF',
     paddingHorizontal: 20,
     paddingVertical: 8,
     borderRadius: 16,
