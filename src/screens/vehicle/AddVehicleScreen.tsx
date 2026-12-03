@@ -1,16 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-} from 'react-native';
+import { View, Pressable, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 
 import useLocation from '../../hooks/useLocation';
 import CustomAlert from '../../components/CommonComponents/CustomAlert';
@@ -20,8 +11,22 @@ import { registerVehicle } from '../../api/vehicleService';
 import { getUserData } from '../../utils/storage';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getAddressFromCoords } from '../../utils/geocoding';
+import { getErrorMessage } from '../../utils/errors';
+import AppText from '../../components/ui/AppText';
+import Button from '../../components/ui/Button';
+import TextField from '../../components/ui/TextField';
+import BackButton from '../../components/ui/BackButton';
+import { radius } from '../../theme/tokens';
 
-export default function AddVehicleScreen({ navigation, route }: { navigation: any, route: any }) {
+const VEHICLE_TYPES: { label: string; icon: keyof typeof MaterialCommunityIcons.glyphMap }[] = [
+  { label: 'Bike', icon: 'motorbike' },
+  { label: 'Scooter', icon: 'moped' },
+  { label: 'Car', icon: 'car-side' },
+];
+
+type FieldErrors = { type?: string; brand?: string; model?: string; plate?: string; year?: string; color?: string };
+
+export default function AddVehicleScreen({ navigation, route }: { navigation: any; route: any }) {
   const { colors } = useTheme();
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
@@ -31,13 +36,12 @@ export default function AddVehicleScreen({ navigation, route }: { navigation: an
   const [color, setColor] = useState('');
   const [address, setAddress] = useState('');
   const [loadingAddress, setLoadingAddress] = useState(false);
-  const [submitVehicleLoading, setSubmitVehicleLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [location, setLocation] = useState<any>(null);
-  const { location: currentLocation, loading } = useLocation();
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const { location: currentLocation, loading, errorMsg } = useLocation();
   const { alertConfig, visible, hideAlert, showError, showSuccess } = useAlert();
   const { checkTokenExpiry } = useTokenExpiry(navigation);
-
-  const vehicleTypes = ['Bike', 'Scooter', 'Car'];
 
   useEffect(() => {
     if (currentLocation && !location) {
@@ -48,19 +52,10 @@ export default function AddVehicleScreen({ navigation, route }: { navigation: an
 
   const fetchAddress = async (lat: number, lng: number) => {
     setLoadingAddress(true);
-    const address = await getAddressFromCoords(lat, lng);
-    console.info('Address fetched:', address)
-    setAddress(address);
+    setAddress(await getAddressFromCoords(lat, lng));
     setLoadingAddress(false);
   };
 
-  const handleChangeLocation = () => {
-    navigation.navigate('LocationPicker', {
-      returnScreen: 'AddVehicle'
-    });
-  };
-
-  // Handle selected location returned from LocationPicker
   useEffect(() => {
     if (route.params?.selectedLocation) {
       const selected = route.params.selectedLocation;
@@ -70,284 +65,141 @@ export default function AddVehicleScreen({ navigation, route }: { navigation: an
     }
   }, [route.params?.selectedLocation]);
 
+  const clear = (key: keyof FieldErrors) => errors[key] && setErrors((e) => ({ ...e, [key]: undefined }));
+
+  const validate = () => {
+    const next: FieldErrors = {};
+    const y = parseInt(year, 10);
+    if (!vehicleType) next.type = 'Choose a vehicle type.';
+    if (!brand.trim()) next.brand = 'Enter the brand.';
+    if (!model.trim()) next.model = 'Enter the model.';
+    if (!licensePlate.trim()) next.plate = 'Enter the licence plate.';
+    if (!year || isNaN(y) || y < 1900 || y > new Date().getFullYear() + 1) next.year = 'Enter a valid year.';
+    if (!color.trim()) next.color = 'Enter the colour.';
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
   const handleSubmit = async () => {
-    if (!brand || !model || !vehicleType || !licensePlate || !year || !color) {
-      showError('Missing Information', 'Please fill in all required fields to continue.');
-      return;
-    }
-
+    if (!validate()) return;
     if (!location) {
-      showError('Location Required', 'Location is required to register your vehicle. Please enable GPS and try again.');
+      showError('Location needed', 'Allow location access, or choose where the vehicle is parked.');
       return;
     }
-
-    const currentYear = new Date().getFullYear();
-    const vehicleYear = parseInt(year);
-    if (vehicleYear < 1900 || vehicleYear > currentYear + 1) {
-      showError('Invalid Year', 'Please enter a valid manufacturing year for your vehicle.');
-      return;
-    }
-
-    setSubmitVehicleLoading(true);
+    setSubmitting(true);
     try {
       const userData = await getUserData();
       if (!userData?.id) {
-        showError('Authentication Error', 'Please log in again to register your vehicle.');
+        showError('Log in again', 'Your session has expired. Log in to register your vehicle.');
         return;
       }
-
-      const vehicleData = {
-        brand,
-        model,
-        vehicle_type: vehicleType,
-        license_plate: licensePlate.toUpperCase(),
-        year: vehicleYear,
-        color,
-        latitude: location.latitude,
-        longitude: location.longitude,
-      };
-
-      const response = await registerVehicle(vehicleData, userData.id);
-      console.log('Vehicle registered:', response);
-      
-      showSuccess(
-        'Vehicle Registered!', 
-        'Your vehicle has been registered successfully. Next, add photos to complete the setup.',
-        [
-          { 
-            text: 'Add Photos', 
-            onPress: () => {
-              navigation.navigate('ImageUpload', { vehicleId: response.vehicle_id });
-            }
-          },
-          { 
-            text: 'Skip for Now', 
-            style: 'cancel',
-            onPress: () => navigation.goBack()
-          }
-        ]
+      const response = await registerVehicle(
+        {
+          brand: brand.trim(),
+          model: model.trim(),
+          vehicle_type: vehicleType,
+          license_plate: licensePlate.trim().toUpperCase(),
+          year: parseInt(year, 10),
+          color: color.trim(),
+          latitude: location.latitude,
+          longitude: location.longitude,
+        },
+        userData.id
       );
+      showSuccess('Vehicle added', 'Next, add photos so renters can see it.', [
+        { text: 'Add photos', onPress: () => navigation.navigate('ImageUpload', { vehicleId: response.vehicle_id }) },
+        { text: 'Later', style: 'cancel', onPress: () => navigation.goBack() },
+      ]);
     } catch (error: any) {
-      // Check if token expired first
-      if (checkTokenExpiry(error)) {
-        return; // Token expiry handled, don't show other errors
-      }
-      
-      const message = error.response?.data?.detail || 
-                     (error.code === 'NETWORK_ERROR' || !error.response 
-                      ? 'Please check your internet connection and try again.' 
-                      : 'Failed to register your vehicle. Please try again.');
-      
-      showError('Registration Failed', message);
+      if (checkTokenExpiry(error)) return;
+      showError('Could not add vehicle', getErrorMessage(error, 'Please try again.'));
     } finally {
-      setSubmitVehicleLoading(false);
+      setSubmitting(false);
     }
   };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <KeyboardAvoidingView 
-        style={styles.keyboardAvoid}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <ScrollView 
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.scrollContent}
-        >
-        {/* Header */}
-        <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Text style={[styles.backIcon, { color: colors.text }]}>←</Text>
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>Register Vehicle</Text>
-          <View style={styles.placeholder} />
-        </View>
-
-        <View style={styles.content}>
-          {/* Progress Indicator */}
-          <View style={styles.progressContainer}>
-            <View style={styles.progressStep}>
-              <View style={styles.progressStepActive}>
-                <Text style={styles.progressStepText}>1</Text>
-              </View>
-              <Text style={[styles.progressLabel, { color: colors.text }]}>Basic Info</Text>
-            </View>
-            <View style={[styles.progressLine, { backgroundColor: colors.border }]} />
-            <View style={styles.progressStep}>
-              <View style={[styles.progressStepInactive, { backgroundColor: colors.border }]}>
-                <Text style={[styles.progressStepTextInactive, { color: colors.textSecondary }]}>2</Text>
-              </View>
-              <Text style={[styles.progressLabel, { color: colors.textSecondary }]}>Photos</Text>
-            </View>
-            <View style={[styles.progressLine, { backgroundColor: colors.border }]} />
-            <View style={styles.progressStep}>
-              <View style={[styles.progressStepInactive, { backgroundColor: colors.border }]}>
-                <Text style={[styles.progressStepTextInactive, { color: colors.textSecondary }]}>3</Text>
-              </View>
-              <Text style={[styles.progressLabel, { color: colors.textSecondary }]}>Pricing</Text>
-            </View>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+          <BackButton onPress={() => navigation.goBack()} />
+          <View style={styles.header}>
+            <AppText variant="display">Add your vehicle</AppText>
+            <AppText color="textSecondary" style={styles.subtitle}>Step 1 of 2 · Details. You will add photos next.</AppText>
           </View>
 
-          {/* Vehicle Type Selection */}
-          <View style={[styles.section, { backgroundColor: colors.card }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Vehicle Type *</Text>
-            <View style={styles.typeContainer}>
-              {vehicleTypes.map((type) => (
-                <TouchableOpacity
-                  key={type}
+          <AppText variant="label" color="textSecondary" style={styles.groupLabel}>Vehicle type</AppText>
+          <View style={styles.types}>
+            {VEHICLE_TYPES.map((t) => {
+              const selected = vehicleType === t.label;
+              return (
+                <Pressable
+                  key={t.label}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  onPress={() => { setVehicleType(t.label); clear('type'); }}
                   style={[
-                    styles.typeButton, 
-                    { backgroundColor: colors.background, borderColor: colors.border },
-                    vehicleType === type && { backgroundColor: colors.primary, borderColor: colors.primary }
+                    styles.type,
+                    { backgroundColor: selected ? colors.primarySoft : colors.surface, borderColor: selected ? colors.primary : colors.border, borderWidth: selected ? 1.5 : 1 },
                   ]}
-                  onPress={() => setVehicleType(type)}
                 >
-                  <Text style={[
-                    styles.typeText, 
-                    { color: colors.text },
-                    vehicleType === type && { color: '#fff' }
-                  ]}>
-                    {type}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+                  <MaterialCommunityIcons name={t.icon} size={28} color={selected ? colors.primary : colors.textSecondary} />
+                  <AppText variant="bodyStrong" color={selected ? 'primary' : 'text'} style={styles.typeLabel}>{t.label}</AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+          {errors.type ? <AppText variant="caption" color="error" style={styles.typeError}>{errors.type}</AppText> : null}
+
+          <TextField label="Brand" placeholder="Honda, Bajaj, Maruti" value={brand} onChangeText={(t) => { setBrand(t); clear('brand'); }} error={errors.brand} autoCapitalize="words" />
+          <TextField label="Model" placeholder="Activa 125, Pulsar 150" value={model} onChangeText={(t) => { setModel(t); clear('model'); }} error={errors.model} autoCapitalize="words" />
+          <TextField label="Licence plate" placeholder="KA 01 AB 1234" value={licensePlate} onChangeText={(t) => { setLicensePlate(t); clear('plate'); }} error={errors.plate} autoCapitalize="characters" autoCorrect={false} />
+          <View style={styles.row}>
+            <View style={styles.flex}>
+              <TextField label="Year" placeholder="2023" value={year} onChangeText={(t) => { setYear(t.replace(/\D/g, '')); clear('year'); }} error={errors.year} keyboardType="number-pad" maxLength={4} />
+            </View>
+            <View style={styles.gap} />
+            <View style={styles.flex}>
+              <TextField label="Colour" placeholder="Black" value={color} onChangeText={(t) => { setColor(t); clear('color'); }} error={errors.color} autoCapitalize="words" />
             </View>
           </View>
 
-          {/* Vehicle Details */}
-          <View style={[styles.section, { backgroundColor: colors.card }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Vehicle Details</Text>
-            
-            <View style={styles.inputContainer}>
-              <Text style={[styles.label, { color: colors.text }]}>Brand *</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: colors.background, color: colors.text, borderColor: colors.border }]}
-                placeholder="e.g., Honda, Bajaj, Maruti"
-                placeholderTextColor={colors.textSecondary}
-                value={brand}
-                onChangeText={setBrand}
-              />
-            </View>
-
-            <View style={styles.inputContainer}>
-              <Text style={[styles.label, { color: colors.text }]}>Model *</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: colors.background, color: colors.text, borderColor: colors.border }]}
-                placeholder="e.g., Activa 125, Pulsar 150"
-                placeholderTextColor={colors.textSecondary}
-                value={model}
-                onChangeText={setModel}
-              />
-            </View>
-
-            <View style={styles.inputContainer}>
-              <Text style={[styles.label, { color: colors.text }]}>License Plate *</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: colors.background, color: colors.text, borderColor: colors.border }]}
-                placeholder="e.g., KA-01-AB-1234"
-                placeholderTextColor={colors.textSecondary}
-                value={licensePlate}
-                onChangeText={setLicensePlate}
-                autoCapitalize="characters"
-              />
-            </View>
-
-            <View style={styles.row}>
-              <View style={[styles.inputContainer, styles.halfWidth]}>
-                <Text style={[styles.label, { color: colors.text }]}>Year *</Text>
-                <TextInput
-                  style={[styles.input, { backgroundColor: colors.background, color: colors.text, borderColor: colors.border }]}
-                  placeholder="2023"
-                  placeholderTextColor={colors.textSecondary}
-                  value={year}
-                  onChangeText={setYear}
-                  keyboardType="numeric"
-                  maxLength={4}
-                />
-              </View>
-
-              <View style={[styles.inputContainer, styles.halfWidth]}>
-                <Text style={[styles.label, { color: colors.text }]}>Color *</Text>
-                <TextInput
-                  style={[styles.input, { backgroundColor: colors.background, color: colors.text, borderColor: colors.border }]}
-                  placeholder="Red, Blue, Black"
-                  placeholderTextColor={colors.textSecondary}
-                  value={color}
-                  onChangeText={setColor}
-                />
-              </View>
-            </View>
+          <View style={styles.locationHeader}>
+            <AppText variant="label" color="textSecondary">Where it is parked</AppText>
+            <Pressable onPress={() => navigation.navigate('LocationPicker', { returnScreen: 'AddVehicle' })} hitSlop={10} accessibilityRole="button">
+              <AppText variant="bodyStrong" color="primary">{location ? 'Change' : 'Choose'}</AppText>
+            </Pressable>
           </View>
-
-          {/* Location Info */}
-          <View style={[styles.section, { backgroundColor: colors.card }]}>
-            <View style={styles.locationHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Location</Text>
-              {location && (
-                <TouchableOpacity onPress={handleChangeLocation}>
-                  <Text style={[styles.changeLocationText, { color: colors.primary }]}>Change</Text>
-                </TouchableOpacity>
+          <View style={[styles.location, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Ionicons name="location" size={20} color={location ? colors.primary : colors.textSecondary} />
+            <View style={styles.locationText}>
+              {loading ? (
+                <View style={styles.inline}>
+                  <ActivityIndicator size="small" color={colors.primary} />
+                  <AppText color="textSecondary" style={styles.gapLeft}>Finding your location…</AppText>
+                </View>
+              ) : location ? (
+                <>
+                  <AppText variant="bodyStrong" numberOfLines={2}>
+                    {loadingAddress ? 'Loading address…' : address || `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`}
+                  </AppText>
+                  <AppText variant="caption" color="textSecondary">Renters pick the vehicle up here.</AppText>
+                </>
+              ) : (
+                <>
+                  <AppText variant="bodyStrong" color="error">No location yet</AppText>
+                  <AppText variant="caption" color="textSecondary">{errorMsg || 'Choose where the vehicle is parked.'}</AppText>
+                </>
               )}
             </View>
-            <View style={[styles.locationInfo, { backgroundColor: colors.background, borderColor: colors.border }]}>
-              <Text style={styles.locationIcon}>📍</Text>
-              <View style={styles.locationTextContainer}>
-                {loading ? (
-                  <>
-                    <Text style={[styles.locationText, { color: colors.text }]}>Getting location...</Text>
-                    <ActivityIndicator size="small" color={colors.primary} style={styles.locationLoader} />
-                  </>
-                ) : location ? (
-                  <>
-                    <Text style={[styles.locationText, { color: colors.text }]}>  
-                      {loadingAddress ? 'Loading address...' : (address || `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`)}
-                    </Text>
-                    <Text style={[styles.locationSubtext, { color: colors.textSecondary }]}>
-                      Vehicle will be registered at this location
-                    </Text>
-                  </>
-                ) : (
-                  <>
-                    <Text style={[styles.locationText, { color: colors.error }]}>Location not available</Text>
-                    <Text style={[styles.locationSubtext, { color: colors.textSecondary }]}>
-                      Please enable GPS and restart the app
-                    </Text>
-                  </>
-                )}
-              </View>
-            </View>
           </View>
 
-          {/* Submit Button */}
-          <TouchableOpacity 
-            style={[
-              styles.submitButton, 
-              { backgroundColor: colors.primary },
-              submitVehicleLoading && { opacity: 0.6 }
-            ]}
-            onPress={handleSubmit}
-            disabled={submitVehicleLoading}
-          >
-            {submitVehicleLoading ? (
-              <ActivityIndicator color="#fff" size="small" />
-            ) : (
-              <Text style={styles.submitButtonText}>Register Vehicle</Text>
-            )}
-          </TouchableOpacity>
-        </View>
+          <Button title="Continue to photos" onPress={handleSubmit} loading={submitting} style={styles.cta} />
         </ScrollView>
       </KeyboardAvoidingView>
-      
+
       {alertConfig && (
-        <CustomAlert
-          visible={visible}
-          title={alertConfig.title}
-          message={alertConfig.message}
-          buttons={alertConfig.buttons}
-          type={alertConfig.type}
-          onClose={hideAlert}
-        />
+        <CustomAlert visible={visible} title={alertConfig.title} message={alertConfig.message} buttons={alertConfig.buttons} type={alertConfig.type} onClose={hideAlert} />
       )}
     </SafeAreaView>
   );
@@ -355,96 +207,21 @@ export default function AddVehicleScreen({ navigation, route }: { navigation: an
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    borderBottomWidth: 1,
-  },
-  backIcon: { fontSize: 24 },
-  headerTitle: { fontSize: 18, fontWeight: '600' },
-  placeholder: { width: 24 },
-  keyboardAvoid: { flex: 1 },
-  scrollContent: { flexGrow: 1, paddingBottom: 50 },
-  content: { padding: 20 },
-  section: { marginBottom: 30 },
-  sectionTitle: { fontSize: 18, fontWeight: '600', marginBottom: 15 },
-  typeContainer: { flexDirection: 'row', gap: 10 },
-  typeButton: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  typeText: { fontSize: 14, fontWeight: '500' },
-  inputContainer: { marginBottom: 16 },
-  label: { fontSize: 14, fontWeight: '500', marginBottom: 6 },
-  input: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    fontSize: 16,
-  },
-  row: { flexDirection: 'row', gap: 12 },
-  halfWidth: { flex: 1 },
-  progressContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 30,
-    paddingHorizontal: 20,
-  },
-  progressStep: { alignItems: 'center' },
-  progressStepActive: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#1F5EFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  progressStepInactive: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  progressStepText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  progressStepTextInactive: { fontSize: 14, fontWeight: '600' },
-  progressLabel: { fontSize: 12 },
-  progressLine: { flex: 1, height: 2, marginHorizontal: 10 },
-  locationHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 15,
-  },
-  changeLocationText: { fontSize: 14, fontWeight: '500' },
-  locationInfo: {
-    padding: 16,
-    borderRadius: 8,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  locationIcon: { fontSize: 24, marginRight: 12, marginTop: 2 },
-  locationTextContainer: { flex: 1 },
-  locationText: { fontSize: 14, fontWeight: '500', marginBottom: 4, lineHeight: 20 },
-  locationSubtext: { fontSize: 12, lineHeight: 16 },
-  locationLoader: { marginTop: 4, alignSelf: 'flex-start' },
-  submitButton: {
-    paddingVertical: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 20,
-  },
-  submitButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  flex: { flex: 1 },
+  content: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32 },
+  header: { marginTop: 24, marginBottom: 24 },
+  subtitle: { marginTop: 8 },
+  groupLabel: { marginBottom: 8 },
+  types: { flexDirection: 'row', gap: 10 },
+  type: { flex: 1, alignItems: 'center', paddingVertical: 16, borderRadius: radius.lg },
+  typeLabel: { marginTop: 6 },
+  typeError: { marginTop: 6 },
+  row: { flexDirection: 'row', marginTop: 4 },
+  gap: { width: 12 },
+  gapLeft: { marginLeft: 8 },
+  inline: { flexDirection: 'row', alignItems: 'center' },
+  locationHeader: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8, marginBottom: 8 },
+  location: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: radius.md, borderWidth: 1 },
+  locationText: { flex: 1, marginLeft: 12 },
+  cta: { marginTop: 28 },
 });
