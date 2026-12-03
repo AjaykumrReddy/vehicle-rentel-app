@@ -88,23 +88,27 @@ export default function MyBookingsScreen({ navigation }) {
     navigation.navigate('Payment', { booking });
   };
 
-  const handleCancelBooking = (bookingId) => {
+  const handleCancelBooking = (booking) => {
+    const bookingId = booking.booking_id || booking.id;
+    const isPaid = booking.payment_status === 'PAID';
     showWarning(
       'Cancel Booking',
-      'Are you sure you want to cancel this booking?',
+      isPaid
+        ? `Are you sure you want to cancel this booking? ₹${booking.total_amount} will be refunded to your original payment method.`
+        : 'Are you sure you want to cancel this booking?',
       [
         { text: 'Keep Booking', style: 'cancel' },
         {
           text: 'Cancel Booking',
           style: 'destructive',
           // wait for the confirm dialog to finish closing before showing the result
-          onPress: () => setTimeout(() => confirmCancelBooking(bookingId), 350),
+          onPress: () => setTimeout(() => confirmCancelBooking(bookingId, isPaid), 350),
         },
       ]
     );
   };
 
-  const confirmCancelBooking = async (bookingId) => {
+  const confirmCancelBooking = async (bookingId, wasPaid) => {
     try {
       await cancelBooking(bookingId);
 
@@ -114,7 +118,10 @@ export default function MyBookingsScreen({ navigation }) {
           ? { ...booking, status: 'CANCELLED' }
           : booking
       ));
-      showSuccess('Booking Cancelled', 'Your booking has been cancelled.');
+      showSuccess(
+        'Booking Cancelled',
+        wasPaid ? 'Your booking has been cancelled and the refund has been initiated.' : 'Your booking has been cancelled.'
+      );
     } catch (error) {
       console.error('Error cancelling booking:', error);
       const message = error.response?.data?.detail ||
@@ -175,7 +182,7 @@ export default function MyBookingsScreen({ navigation }) {
               key={booking.booking_id || booking.id || `booking-${index}`}
               booking={booking}
               onPress={() => handleBookingPress(booking)}
-              onCancel={() => handleCancelBooking(booking.booking_id || booking.id)}
+              onCancel={() => handleCancelBooking(booking)}
               onChat={() => handleChatPress(booking)}
               onPayment={() => handlePaymentPress(booking)}
             />

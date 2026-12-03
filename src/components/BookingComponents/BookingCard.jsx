@@ -48,7 +48,9 @@ export default function BookingCard({ booking, onPress, onCancel, onChat, onPaym
   const paymentPending = booking.payment_status === 'PENDING';
   
   // Action permissions
-  const canCancel = isPending || (isConfirmed && paymentPending);
+  const notStarted = booking.start_time ? new Date(booking.start_time) > new Date() : false;
+  // Paid bookings can be cancelled (with refund) until the rental starts
+  const canCancel = isPending || (isConfirmed && paymentPending) || (isConfirmed && isPaid && notStarted);
   const needsPayment = isConfirmed && paymentPending;
   const canChat = (isConfirmed && isPaid) || isActive || isCompleted;
   
