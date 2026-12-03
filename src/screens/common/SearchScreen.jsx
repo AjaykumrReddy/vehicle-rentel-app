@@ -20,6 +20,13 @@ const toLocalISO = (date, hour) => {
   return `${y}-${m}-${d}T${h}:00:00`;
 };
 
+const WINDOWS = [
+  { key: 'any', label: 'Any time', from: 0, to: 24 },
+  { key: 'morning', label: 'Morning', sub: '6 AM–12 PM', from: 6, to: 12 },
+  { key: 'afternoon', label: 'Afternoon', sub: '12–6 PM', from: 12, to: 18 },
+  { key: 'evening', label: 'Evening', sub: '6 PM–12 AM', from: 18, to: 24 },
+];
+
 const withHour = (date, hour) => {
   const d = new Date(date);
   d.setHours(hour, 0, 0, 0);
@@ -70,6 +77,8 @@ export default function SearchScreen({ navigation, route }) {
   const [pickupHour, setPickupHour] = useState(trip.startHour);
   const [dropoffHour, setDropoffHour] = useState(trip.endHour);
   const [error, setError] = useState('');
+  const [mode, setMode] = useState('flex'); // 'flex' = pick a day, 'exact' = pick pickup/return times
+  const [windowKey, setWindowKey] = useState('any');
 
   // Date -> hour two-step picker
   const [pickerStep, setPickerStep] = useState('start'); // 'start' | 'end'
@@ -130,6 +139,8 @@ export default function SearchScreen({ navigation, route }) {
     setShowHourPicker(false);
   };
 
+  const [showDayPicker, setShowDayPicker] = useState(false);
+
   const handleSearch = () => {
     const searchLocation = selectedLocation || {
       latitude: currentLocation?.latitude,
@@ -139,6 +150,26 @@ export default function SearchScreen({ navigation, route }) {
 
     if (!searchLocation.latitude || !searchLocation.longitude) {
       setError('We could not find your location. Turn on location or choose a pickup place.');
+      return;
+    }
+    if (mode === 'flex') {
+      const day = new Date(startDate);
+      const endOfDay = withHour(day, 23);
+      if (endOfDay < new Date()) {
+        setError('That day has passed. Choose today or a later date.');
+        return;
+      }
+      const w = WINDOWS.find((x) => x.key === windowKey);
+      setError('');
+      navigation.navigate('VehicleResults', {
+        location: searchLocation,
+        mode: 'day',
+        date: toLocalISO(day, 0).slice(0, 10),
+        fromHour: w.from,
+        toHour: w.to,
+        windowLabel: w.key === 'any' ? 'Any time' : `${w.label} ${w.sub}`,
+        radiusKm: 10,
+      });
       return;
     }
     if (endDT <= startDT) {
@@ -174,15 +205,56 @@ export default function SearchScreen({ navigation, route }) {
               </AppText>
             )}
           </Row>
-          <Row icon="calendar" label="Pickup" onPress={() => openDatePicker('start')}>
-            <AppText variant="bodyStrong">{formatDateShort(startDate)}, {formatHour(pickupHour)}</AppText>
-          </Row>
-          <Row icon="calendar-outline" label="Return" onPress={() => openDatePicker('end')} last>
-            <AppText variant="bodyStrong">{formatDateShort(endDate)}, {formatHour(dropoffHour)}</AppText>
-          </Row>
+          {mode === 'flex' ? (
+            <Row icon="calendar" label="Date" onPress={() => setShowDayPicker(true)} last>
+              <AppText variant="bodyStrong">{formatDateShort(startDate)}</AppText>
+            </Row>
+          ) : (
+            <>
+              <Row icon="calendar" label="Pickup" onPress={() => openDatePicker('start')}>
+                <AppText variant="bodyStrong">{formatDateShort(startDate)}, {formatHour(pickupHour)}</AppText>
+              </Row>
+              <Row icon="calendar-outline" label="Return" onPress={() => openDatePicker('end')} last>
+                <AppText variant="bodyStrong">{formatDateShort(endDate)}, {formatHour(dropoffHour)}</AppText>
+              </Row>
+            </>
+          )}
         </View>
 
-        {tripHours > 0 ? (
+        {mode === 'flex' ? (
+          <>
+            <AppText variant="label" color="textSecondary" style={styles.windowLabel}>When during the day?</AppText>
+            <View style={styles.windows}>
+              {WINDOWS.map((w) => {
+                const active = w.key === windowKey;
+                return (
+                  <Pressable
+                    key={w.key}
+                    onPress={() => setWindowKey(w.key)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={[styles.windowChip, { backgroundColor: active ? colors.primary : colors.card, borderColor: active ? colors.primary : colors.border }]}
+                  >
+                    <AppText variant="label" style={{ color: active ? colors.onPrimary : colors.text }}>{w.label}</AppText>
+                    {w.sub ? <AppText variant="caption" style={{ color: active ? colors.onPrimary : colors.textSecondary }}>{w.sub}</AppText> : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+            <AppText variant="caption" color="textSecondary" style={styles.duration}>You will choose exact pickup and return times after picking a vehicle.</AppText>
+          </>
+        ) : null}
+
+        <Pressable
+          onPress={() => { setMode(mode === 'flex' ? 'exact' : 'flex'); setError(''); }}
+          accessibilityRole="button"
+          hitSlop={8}
+          style={styles.modeLink}
+        >
+          <AppText variant="bodyStrong" color="primary">{mode === 'flex' ? 'I know my exact times' : 'Search the whole day instead'}</AppText>
+        </Pressable>
+
+        {mode === 'exact' && tripHours > 0 ? (
           <AppText variant="caption" color="textSecondary" style={styles.duration}>Trip length: {formatDuration(tripHours)}</AppText>
         ) : null}
 
@@ -210,6 +282,19 @@ export default function SearchScreen({ navigation, route }) {
           <Ionicons name="arrow-forward" size={20} color={colors.primary} />
         </Pressable>
       </ScrollView>
+
+      {showDayPicker && (
+        <DateTimePicker
+          value={startDate}
+          mode="date"
+          display="default"
+          minimumDate={new Date()}
+          onChange={(event, picked) => {
+            setShowDayPicker(false);
+            if (event.type === 'set' && picked) { setStartDate(picked); setError(''); }
+          }}
+        />
+      )}
 
       {showDatePicker && (
         <DateTimePicker
@@ -263,6 +348,10 @@ const styles = StyleSheet.create({
   rowIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   rowBody: { flex: 1 },
   skel: { marginTop: 4 },
+  windowLabel: { marginTop: 20, marginBottom: 10 },
+  windows: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  windowChip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.md, borderWidth: 1, minWidth: '47%' },
+  modeLink: { alignSelf: 'flex-start', marginTop: 16 },
   duration: { marginTop: 12, marginLeft: 4 },
   error: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: radius.md, marginTop: 12 },
   errorText: { marginLeft: 8, flex: 1 },

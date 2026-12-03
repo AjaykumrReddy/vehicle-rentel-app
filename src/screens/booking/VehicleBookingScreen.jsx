@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, StyleSheet, ScrollView, Image, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, ScrollView, Image, Pressable, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -7,7 +7,7 @@ import { getVehicleAvailabilitySlots } from '../../api/vehicleService';
 import { createVehicleBooking } from '../../api/bookingService';
 import { getErrorMessage } from '../../utils/errors';
 import { getVehicleIconName } from '../../utils/vehicle';
-import { formatINR, formatDateTime, formatDuration, hoursBetween } from '../../utils/format';
+import { formatINR, formatDateTime, formatDuration, hoursBetween, formatTime } from '../../utils/format';
 import { radius } from '../../theme/tokens';
 import { useAlert } from '../../hooks/useAlert';
 import CustomAlert from '../../components/CommonComponents/CustomAlert';
@@ -48,6 +48,48 @@ function calculatePrice(slot, start, end) {
   };
 }
 
+// Whole-hour marks inside a free window, e.g. 9:00, 10:00 ... 18:00
+function hourMarks(win) {
+  const marks = [];
+  const t = new Date(win.start);
+  if (t.getMinutes() || t.getSeconds() || t.getMilliseconds()) t.setHours(t.getHours() + 1, 0, 0, 0);
+  const endMs = new Date(win.end).getTime();
+  while (t.getTime() <= endMs) {
+    marks.push(new Date(t));
+    t.setHours(t.getHours() + 1);
+  }
+  return marks;
+}
+
+const shortTime = (d) => formatTime(d).replace(':00', '');
+
+function TimeChips({ label, marks, selected, onSelect, isDisabled }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.chipGroup}>
+      <AppText variant="caption" color="textSecondary" style={styles.chipLabel}>{label}</AppText>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        {marks.map((m) => {
+          const active = selected && m.getTime() === selected.getTime();
+          const disabled = isDisabled ? isDisabled(m) : false;
+          return (
+            <Pressable
+              key={m.getTime()}
+              disabled={disabled}
+              onPress={() => onSelect(m)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: !!active, disabled }}
+              style={[styles.timeChip, { backgroundColor: active ? colors.primary : colors.background, borderColor: active ? colors.primary : colors.border, opacity: disabled ? 0.35 : 1 }]}
+            >
+              <AppText variant="label" style={{ color: active ? colors.onPrimary : colors.text }}>{shortTime(m)}</AppText>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
 function PriceRow({ label, value, strong, sub }) {
   return (
     <View style={styles.priceRow}>
@@ -61,23 +103,51 @@ function PriceRow({ label, value, strong, sub }) {
 }
 
 export default function VehicleBookingScreen({ route, navigation }) {
-  const { vehicle, startDate: paramStartDate, endDate: paramEndDate } = route.params;
+  const { vehicle, startDate: paramStartDate, endDate: paramEndDate, windows } = route.params;
+  const flexible = Array.isArray(windows) && windows.length > 0;
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { alertConfig, visible, hideAlert, showError } = useAlert();
 
-  const start = useMemo(() => (paramStartDate ? new Date(paramStartDate) : null), [paramStartDate]);
-  const end = useMemo(() => (paramEndDate ? new Date(paramEndDate) : null), [paramEndDate]);
+  const [winIndex, setWinIndex] = useState(0);
+  const [pickup, setPickup] = useState(null);
+  const [dropoff, setDropoff] = useState(null);
+  const win = flexible ? windows[winIndex] : null;
+  const marks = useMemo(() => (win ? hourMarks(win) : []), [win]);
+  const minHours = win?.min_rental_hours || 1;
+  const maxHours = win?.max_rental_hours || 24 * 30;
+  const hoursOf = (a, b) => Math.round((b.getTime() - a.getTime()) / 3600000);
 
-  const [selectedSlot, setSelectedSlot] = useState(null);
-  const [fetchingSlots, setFetchingSlots] = useState(true);
+  // Choose sensible defaults whenever the window changes
+  useEffect(() => {
+    if (!win || marks.length < 2) { setPickup(null); setDropoff(null); return; }
+    const first = marks[0];
+    const target = marks.find((m) => hoursOf(first, m) >= Math.max(minHours, 2)) || marks.find((m) => hoursOf(first, m) >= minHours) || null;
+    setPickup(first);
+    setDropoff(target);
+  }, [winIndex]);
+
+  const pickPickup = (m) => {
+    setPickup(m);
+    if (!dropoff || hoursOf(m, dropoff) < minHours || hoursOf(m, dropoff) > maxHours) {
+      setDropoff(marks.find((x) => hoursOf(m, x) >= Math.max(minHours, 2) && hoursOf(m, x) <= maxHours) || marks.find((x) => hoursOf(m, x) >= minHours && hoursOf(m, x) <= maxHours) || null);
+    }
+  };
+
+  const start = useMemo(() => (flexible ? pickup : paramStartDate ? new Date(paramStartDate) : null), [flexible, pickup, paramStartDate]);
+  const end = useMemo(() => (flexible ? dropoff : paramEndDate ? new Date(paramEndDate) : null), [flexible, dropoff, paramEndDate]);
+
+  const [fetchedSlot, setSelectedSlot] = useState(null);
+  const selectedSlot = flexible && win ? { id: win.slot_id, hourly_rate: win.hourly_rate, daily_rate: win.daily_rate } : fetchedSlot;
+  const [fetchingSlots, setFetchingSlots] = useState(!flexible);
   const [booking, setBooking] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
 
   const photos = vehicle.photos?.length ? vehicle.photos : null;
 
   useEffect(() => {
+    if (flexible) return;
     (async () => {
       try {
         const slots = await getVehicleAvailabilitySlots(vehicle.id);
@@ -173,6 +243,54 @@ export default function VehicleBookingScreen({ route, navigation }) {
             </View>
           ) : null}
 
+          {flexible ? (
+            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <AppText variant="label" color="textSecondary" style={styles.cardTitle}>Choose your times</AppText>
+              {windows.length > 1 ? (
+                <View style={styles.chipGroup}>
+                  <AppText variant="caption" color="textSecondary" style={styles.chipLabel}>Free on this day</AppText>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    {windows.map((w, i) => {
+                      const active = i === winIndex;
+                      return (
+                        <Pressable
+                          key={w.start}
+                          onPress={() => setWinIndex(i)}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: active }}
+                          style={[styles.timeChip, { backgroundColor: active ? colors.primarySoft : colors.background, borderColor: active ? colors.primary : colors.border }]}
+                        >
+                          <AppText variant="label" color={active ? 'primary' : 'text'}>{shortTime(w.start)} – {shortTime(w.end)}</AppText>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              ) : (
+                <AppText variant="caption" color="success" style={styles.chipLabel}>Free {shortTime(win.start)} – {shortTime(win.end)}</AppText>
+              )}
+              {marks.length >= 2 ? (
+                <>
+                  <TimeChips label="Pickup" marks={marks.slice(0, -1)} selected={pickup} onSelect={pickPickup} />
+                  <TimeChips
+                    label="Return"
+                    marks={pickup ? marks.filter((m) => m > pickup) : marks.slice(1)}
+                    selected={dropoff}
+                    onSelect={setDropoff}
+                    isDisabled={(m) => !pickup || hoursOf(pickup, m) < minHours || hoursOf(pickup, m) > maxHours}
+                  />
+                  {minHours > 1 || win.max_rental_hours ? (
+                    <AppText variant="caption" color="textSecondary">
+                      {minHours > 1 ? `Minimum ${minHours} hours` : ''}{minHours > 1 && win.max_rental_hours ? ' · ' : ''}{win.max_rental_hours ? `Maximum ${win.max_rental_hours} hours` : ''}
+                    </AppText>
+                  ) : null}
+                </>
+              ) : (
+                <AppText variant="caption" color="error">This window is too short to book. Pick another window or day.</AppText>
+              )}
+            </View>
+          ) : null}
+
           {/* Trip */}
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <AppText variant="label" color="textSecondary" style={styles.cardTitle}>Your trip</AppText>
@@ -262,6 +380,9 @@ const styles = StyleSheet.create({
   dot: { height: 6, borderRadius: 3 },
   body: { padding: 20 },
   specs: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 },
+  chipGroup: { marginBottom: 14 },
+  chipLabel: { marginBottom: 8 },
+  timeChip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, borderWidth: 1, marginRight: 8 },
   card: { borderRadius: radius.lg, borderWidth: 1, padding: 16, marginTop: 16 },
   cardTitle: { marginBottom: 14 },
   tripRow: { flexDirection: 'row', alignItems: 'center' },

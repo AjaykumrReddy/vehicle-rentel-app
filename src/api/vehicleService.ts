@@ -186,3 +186,36 @@ export const getVehiclePhotos = async (vehicleId: string) => {
     throw error;
   }
 };
+
+export type FreeWindow = {
+  slot_id: string;
+  start: string; // ISO, UTC
+  end: string;
+  hourly_rate: number;
+  daily_rate: number | null;
+  min_rental_hours: number | null;
+  max_rental_hours: number | null;
+};
+
+// Day-first search: vehicles with free time on a local date, each with its free windows
+export const searchVehicleAvailability = async (
+  latitude: number,
+  longitude: number,
+  date: string, // YYYY-MM-DD, local
+  fromHour: number = 0,
+  toHour: number = 24,
+  radiusKm: number = 10
+) => {
+  const response = await api.get('/vehicles/search/availability', {
+    params: {
+      lat: latitude,
+      lng: longitude,
+      date,
+      from_hour: fromHour,
+      to_hour: toHour,
+      tz_offset_minutes: -new Date().getTimezoneOffset(),
+      radius_km: radiusKm,
+    },
+  });
+  return response.data;
+};

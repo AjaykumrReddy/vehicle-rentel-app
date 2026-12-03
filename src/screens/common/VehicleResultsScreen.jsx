@@ -3,10 +3,10 @@ import { View, StyleSheet, FlatList, Pressable, Image, RefreshControl } from 're
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
-import { searchVehicles } from '../../api/vehicleService';
+import { searchVehicles, searchVehicleAvailability } from '../../api/vehicleService';
 import { getErrorMessage } from '../../utils/errors';
 import { getVehicleIconName } from '../../utils/vehicle';
-import { formatINR, formatDistance, formatDateShort, formatHour } from '../../utils/format';
+import { formatINR, formatDistance, formatDateShort, formatHour, formatTime } from '../../utils/format';
 import { radius } from '../../theme/tokens';
 import AppText from '../../components/ui/AppText';
 import Button from '../../components/ui/Button';
@@ -15,6 +15,14 @@ import Skeleton from '../../components/ui/Skeleton';
 import EmptyState from '../../components/ui/EmptyState';
 
 const parseLocal = (iso) => new Date(iso);
+
+// "9 AM–12 PM, 2–6 PM" from a vehicle's free windows
+const describeWindows = (windows = []) => {
+  const fmt = (iso) => formatTime(iso).replace(':00', '');
+  const parts = windows.slice(0, 2).map((w) => `${fmt(w.start)} – ${fmt(w.end)}`);
+  const more = windows.length > 2 ? ` +${windows.length - 2} more` : '';
+  return parts.join(', ') + more;
+};
 
 function VehicleResultCard({ item, onPress }) {
   const { colors } = useTheme();
@@ -52,6 +60,14 @@ function VehicleResultCard({ item, onPress }) {
           ) : null}
         </View>
       </View>
+      {item.free_windows?.length ? (
+        <View style={[styles.windows, { borderTopColor: colors.border }]}>
+          <Ionicons name="time-outline" size={16} color={colors.success} />
+          <AppText variant="caption" color="success" style={styles.windowsText} numberOfLines={1}>
+            Free {describeWindows(item.free_windows)}
+          </AppText>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -78,7 +94,8 @@ function ResultsSkeleton() {
 
 export default function VehicleResultsScreen({ navigation, route }) {
   const { colors } = useTheme();
-  const { location, startDate, endDate, radiusKm } = route.params;
+  const { location, startDate, endDate, radiusKm, mode, date, fromHour, toHour, windowLabel } = route.params;
+  const dayMode = mode === 'day';
   const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -87,7 +104,9 @@ export default function VehicleResultsScreen({ navigation, route }) {
   const fetchVehicles = useCallback(async () => {
     try {
       setError('');
-      const data = await searchVehicles(location.latitude, location.longitude, startDate, endDate, radiusKm);
+      const data = dayMode
+        ? await searchVehicleAvailability(location.latitude, location.longitude, date, fromHour, toHour, radiusKm)
+        : await searchVehicles(location.latitude, location.longitude, new Date(startDate).toISOString(), new Date(endDate).toISOString(), radiusKm);
       setVehicles(data);
     } catch (err) {
       setVehicles([]);
@@ -96,7 +115,7 @@ export default function VehicleResultsScreen({ navigation, route }) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [location.latitude, location.longitude, startDate, endDate, radiusKm]);
+  }, [location.latitude, location.longitude, startDate, endDate, radiusKm, dayMode, date, fromHour, toHour]);
 
   useEffect(() => {
     fetchVehicles();
@@ -107,8 +126,8 @@ export default function VehicleResultsScreen({ navigation, route }) {
     fetchVehicles();
   };
 
-  const start = parseLocal(startDate);
-  const end = parseLocal(endDate);
+  const start = dayMode ? null : parseLocal(startDate);
+  const end = dayMode ? null : parseLocal(endDate);
   const place = location.name?.split(',')[0] || 'Selected location';
 
   const header = (
@@ -117,7 +136,9 @@ export default function VehicleResultsScreen({ navigation, route }) {
       <View style={styles.headerText}>
         <AppText variant="heading" numberOfLines={1}>{place}</AppText>
         <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-          {formatDateShort(start)}, {formatHour(start.getHours())}  →  {formatDateShort(end)}, {formatHour(end.getHours())}
+          {dayMode
+            ? `${formatDateShort(new Date(`${date}T12:00:00`))}  ·  ${windowLabel}`
+            : `${formatDateShort(start)}, ${formatHour(start.getHours())}  →  ${formatDateShort(end)}, ${formatHour(end.getHours())}`}
         </AppText>
       </View>
     </View>
@@ -148,14 +169,14 @@ export default function VehicleResultsScreen({ navigation, route }) {
         ListEmptyComponent={
           <EmptyState
             icon="car-outline"
-            title="No vehicles free then"
-            message="Try a different time or a wider area, and we will check again."
+            title={dayMode ? 'No vehicles free that day' : 'No vehicles free then'}
+            message={dayMode ? 'Try another date or time of day.' : 'Try a different time or a wider area, and we will check again.'}
             actionLabel="Change search"
             onAction={() => navigation.goBack()}
           />
         }
         renderItem={({ item }) => (
-          <VehicleResultCard item={item} onPress={() => navigation.navigate('VehicleBooking', { vehicle: item, startDate, endDate })} />
+          <VehicleResultCard item={item} onPress={() => navigation.navigate('VehicleBooking', dayMode ? { vehicle: item, windows: item.free_windows } : { vehicle: item, startDate, endDate })} />
         )}
       />
     );
@@ -183,4 +204,6 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
   metaText: { marginLeft: 6, textTransform: 'capitalize' },
   price: { alignItems: 'flex-end' },
+  windows: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  windowsText: { marginLeft: 6, flex: 1 },
 });
