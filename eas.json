@@ -21,9 +21,7 @@
     },
     "production": {
       "android": {
-        "buildType": "aab",
-        "enableProguardInReleaseBuilds": true,
-        "enableSeparateBuildPerCPUArchitecture": true
+        "buildType": "app-bundle"
       },
       "env": {
         "NPM_CONFIG_LEGACY_PEER_DEPS": "true",
