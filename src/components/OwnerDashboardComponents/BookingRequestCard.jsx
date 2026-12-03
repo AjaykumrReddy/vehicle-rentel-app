@@ -1,153 +1,76 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
+import AppText from '../ui/AppText';
+import Button from '../ui/Button';
+import StatusChip from '../ui/StatusChip';
+import VehicleThumb from './VehicleThumb';
+import { formatDateTime, formatDuration, formatINR, hoursBetween } from '../../utils/format';
+import { radius } from '../../theme/tokens';
 
-export default function BookingRequestCard({ item, onAccept, onReject, onChat }) {
+/** Used for both pending requests (with Accept/Reject) and confirmed bookings (chat only). */
+export default function BookingRequestCard({ item, onAccept, onReject, onChat, active = false }) {
   const { colors } = useTheme();
 
-  const getVehicleIcon = (vehicleType) => {
-    const type = vehicleType?.toLowerCase() || '';
-    if (type.includes('bike')) return '🏍️';
-    if (type.includes('scooter')) return '🛵';
-    if (type.includes('car')) return '🚗';
-    return '🛺';
-  };
-
-  const formatDateTime = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
-
-  const getDuration = (startTime, endTime) => {
-    const start = new Date(startTime);
-    const end = new Date(endTime);
-    const hours = Math.ceil((end - start) / (1000 * 60 * 60));
-    
-    if (hours < 24) {
-      return `${hours}h`;
-    } else {
-      const days = Math.floor(hours / 24);
-      const remainingHours = hours % 24;
-      return remainingHours > 0 ? `${days}d ${remainingHours}h` : `${days}d`;
-    }
-  };
-
   return (
-    <View style={[styles.requestCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <View style={styles.cardHeader}>
-        <View style={styles.vehicleInfo}>
-          <Text style={styles.vehicleIcon}>{getVehicleIcon(item.vehicle?.vehicle_type)}</Text>
-          <View style={styles.vehicleDetails}>
-            <Text style={[styles.vehicleName, { color: colors.text }]}>
-              {item.vehicle?.brand} {item.vehicle?.model}
-            </Text>
-            <Text style={[styles.vehicleReg, { color: colors.textSecondary }]}>
-              {item.vehicle?.license_plate}
-            </Text>
-            <Text style={[styles.customerName, { color: colors.textSecondary }]}>
-              by {item.customer?.name}
-            </Text>
-          </View>
+    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View style={styles.header}>
+        <VehicleThumb type={item.vehicle?.vehicle_type} />
+        <View style={styles.headerText}>
+          <AppText variant="bodyStrong" numberOfLines={1}>{item.vehicle?.brand} {item.vehicle?.model}</AppText>
+          <AppText variant="caption" color="textSecondary">
+            {item.vehicle?.license_plate ? `${item.vehicle.license_plate} · ` : ''}{item.customer?.name || 'Renter'}
+          </AppText>
         </View>
-        <View style={[styles.pendingBadge, { backgroundColor: '#FF8800' + '20' }]}>
-          <Text style={[styles.pendingText, { color: '#FF8800' }]}>PENDING</Text>
+        <StatusChip label={active ? 'Confirmed' : 'Needs reply'} tone={active ? 'success' : 'warning'} />
+      </View>
+
+      <View style={[styles.times, { backgroundColor: colors.inputBg }]}>
+        <View style={styles.timeCol}>
+          <AppText variant="caption" color="textSecondary">Pick-up</AppText>
+          <AppText variant="label">{formatDateTime(item.start_time)}</AppText>
+        </View>
+        <Ionicons name="arrow-forward" size={16} color={colors.textSecondary} />
+        <View style={styles.timeCol}>
+          <AppText variant="caption" color="textSecondary">Return</AppText>
+          <AppText variant="label">{formatDateTime(item.end_time)}</AppText>
         </View>
       </View>
 
-      <View style={styles.bookingDetails}>
-        <View style={styles.timeInfo}>
-          <View style={styles.timeRow}>
-            <Text style={[styles.timeLabel, { color: colors.textSecondary }]}>From:</Text>
-            <Text style={[styles.timeValue, { color: colors.text }]}>
-              {formatDateTime(item.start_time)}
-            </Text>
-          </View>
-          <View style={styles.timeRow}>
-            <Text style={[styles.timeLabel, { color: colors.textSecondary }]}>To:</Text>
-            <Text style={[styles.timeValue, { color: colors.text }]}>
-              {formatDateTime(item.end_time)}
-            </Text>
-          </View>
-        </View>
-        
-        <View style={[styles.durationContainer, { backgroundColor: colors.primary + '15', borderColor: colors.primary + '30' }]}>
-          <Text style={[styles.durationLabel, { color: colors.textSecondary }]}>Duration</Text>
-          <Text style={[styles.duration, { color: colors.primary }]}>
-            {getDuration(item.start_time, item.end_time)}
-          </Text>
-        </View>
+      <View style={styles.meta}>
+        <AppText variant="caption" color="textSecondary">{formatDuration(hoursBetween(item.start_time, item.end_time))} · you earn</AppText>
+        <AppText variant="heading">{formatINR(item.total_amount)}</AppText>
       </View>
 
-      <View style={[styles.customerInfo, { borderTopColor: colors.border }]}>
-        <View style={styles.customerDetails}>
-          <Text style={[styles.customerPhone, { color: colors.text }]}>
-            📞 {item.customer?.phone}
-          </Text>
-          <Text style={[styles.totalAmount, { color: colors.text }]}>
-            ₹{item.total_amount}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.actionButtons}>
-        <TouchableOpacity
-          style={[styles.chatButton, { borderColor: colors.primary }]}
+      <View style={styles.actions}>
+        <Pressable
           onPress={() => onChat && onChat(item)}
+          accessibilityRole="button"
+          accessibilityLabel="Chat with renter"
+          style={[styles.chat, { borderColor: colors.border }]}
         >
-          <Text style={[styles.chatButtonText, { color: colors.primary }]}>💬 Chat</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity
-          style={[styles.rejectButton, { borderColor: '#DC3545' }]}
-          onPress={() => onReject(item.booking_id)}
-        >
-          <Text style={[styles.rejectButtonText, { color: '#DC3545' }]}>Reject</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity
-          style={[styles.acceptButton, { backgroundColor: '#00C851' }]}
-          onPress={() => onAccept(item.booking_id)}
-        >
-          <Text style={styles.acceptButtonText}>Accept</Text>
-        </TouchableOpacity>
+          <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.primary} />
+        </Pressable>
+        {!active ? (
+          <>
+            <Button title="Reject" variant="secondary" onPress={() => onReject(item.booking_id)} style={styles.btn} />
+            <Button title="Accept" onPress={() => onAccept(item.booking_id)} style={styles.btn} />
+          </>
+        ) : null}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  requestCard: { borderRadius: 12, borderWidth: 1, marginBottom: 16, overflow: 'hidden' },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', padding: 16, paddingBottom: 12 },
-  vehicleInfo: { flexDirection: 'row', alignItems: 'center', flex: 1 },
-  vehicleIcon: { fontSize: 32, marginRight: 12 },
-  vehicleDetails: { flex: 1 },
-  vehicleName: { fontSize: 16, fontWeight: '600', marginBottom: 2 },
-  vehicleReg: { fontSize: 12, fontWeight: '500', marginBottom: 2 },
-  customerName: { fontSize: 14, fontWeight: '400' },
-  pendingBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-  pendingText: { fontSize: 12, fontWeight: '600' },
-  bookingDetails: { paddingHorizontal: 16, paddingBottom: 12 },
-  timeInfo: { marginBottom: 12 },
-  timeRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
-  timeLabel: { fontSize: 14, fontWeight: '500' },
-  timeValue: { fontSize: 14, fontWeight: '600' },
-  durationContainer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, borderRadius: 8, borderWidth: 1 },
-  durationLabel: { fontSize: 14, fontWeight: '500' },
-  duration: { fontSize: 16, fontWeight: '700' },
-  customerInfo: { paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1 },
-  customerDetails: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  customerPhone: { fontSize: 14, fontWeight: '500' },
-  totalAmount: { fontSize: 18, fontWeight: '700' },
-  actionButtons: { flexDirection: 'row', padding: 16, gap: 8 },
-  chatButton: { flex: 1, paddingVertical: 10, borderRadius: 8, borderWidth: 1, alignItems: 'center' },
-  chatButtonText: { fontSize: 14, fontWeight: '600' },
-  rejectButton: { flex: 1, paddingVertical: 10, borderRadius: 8, borderWidth: 1.5, alignItems: 'center' },
-  rejectButtonText: { fontSize: 14, fontWeight: '600' },
-  acceptButton: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
-  acceptButtonText: { fontSize: 14, fontWeight: '600', color: '#FFFFFF' },
+  card: { borderRadius: radius.lg, borderWidth: 1, padding: 14, marginBottom: 14 },
+  header: { flexDirection: 'row', alignItems: 'center' },
+  headerText: { flex: 1, marginHorizontal: 12 },
+  times: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: radius.md, marginTop: 14 },
+  timeCol: { flex: 1 },
+  meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
+  actions: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 10 },
+  chat: { width: 48, height: 48, borderRadius: radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  btn: { flex: 1 },
 });

@@ -1,47 +1,35 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, ScrollView, StyleSheet } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
+import AppText from '../ui/AppText';
+import EmptyState from '../ui/EmptyState';
+import { formatINR } from '../../utils/format';
+import { radius } from '../../theme/tokens';
 
 export default function EarningsOverview({ earnings }) {
   const { colors } = useTheme();
 
   if (!earnings) {
-    return (
-      <View style={styles.emptyContainer}>
-        <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-          No earnings data available
-        </Text>
-      </View>
-    );
+    return <EmptyState icon="wallet-outline" title="No earnings yet" message="Earnings from completed bookings will show up here." />;
   }
 
   return (
-    <ScrollView style={styles.earningsContainer}>
-      <View style={[styles.earningsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.earningsTitle, { color: colors.text }]}>Earnings Overview</Text>
-        <View style={styles.earningsGrid}>
-          <View style={styles.earningsItem}>
-            <Text style={[styles.earningsAmount, { color: colors.primary }]}>₹{earnings.today}</Text>
-            <Text style={[styles.earningsLabel, { color: colors.textSecondary }]}>Today</Text>
-          </View>
-          <View style={styles.earningsItem}>
-            <Text style={[styles.earningsAmount, { color: colors.primary }]}>₹{earnings.thisMonth}</Text>
-            <Text style={[styles.earningsLabel, { color: colors.textSecondary }]}>This Month</Text>
-          </View>
-        </View>
+    <ScrollView contentContainerStyle={styles.content}>
+      <View style={[styles.hero, { backgroundColor: colors.primary }]}>
+        <AppText variant="caption" color="onPrimary" style={styles.heroLabel}>This month</AppText>
+        <AppText variant="display" color="onPrimary">{formatINR(earnings.thisMonth)}</AppText>
+      </View>
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <AppText variant="caption" color="textSecondary">Today</AppText>
+        <AppText variant="title">{formatINR(earnings.today)}</AppText>
       </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  earningsContainer: { padding: 16 },
-  earningsCard: { borderRadius: 12, borderWidth: 1, padding: 16 },
-  earningsTitle: { fontSize: 18, fontWeight: '700', marginBottom: 16 },
-  earningsGrid: { flexDirection: 'row', justifyContent: 'space-between' },
-  earningsItem: { alignItems: 'center' },
-  earningsAmount: { fontSize: 20, fontWeight: '700', marginBottom: 4 },
-  earningsLabel: { fontSize: 14 },
-  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40 },
-  emptyText: { fontSize: 16, textAlign: 'center' },
+  content: { padding: 16 },
+  hero: { borderRadius: radius.xl, padding: 24, marginBottom: 14 },
+  heroLabel: { opacity: 0.85, marginBottom: 4 },
+  card: { borderRadius: radius.lg, borderWidth: 1, padding: 18 },
 });
