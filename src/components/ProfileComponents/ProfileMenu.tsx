@@ -28,8 +28,10 @@ export default function ProfileMenu({ navigation, onLogout }: Props) {
     { icon: 'receipt-outline', title: 'My trips', subtitle: 'Bookings you have made', onPress: () => navigation.navigate('MyBookings') },
     ...(licence?.is_admin ? [
       { icon: 'shield-checkmark-outline' as const, title: 'Review licences', subtitle: 'Approve renters', onPress: () => navigation.navigate('LicenceReview') },
+      { icon: 'cash-outline' as const, title: 'Payouts due', subtitle: 'Pay owners and record it', onPress: () => navigation.navigate('PayoutsDue') },
       { icon: 'car-sport-outline' as const, title: 'Review vehicles', subtitle: 'Check documents and plates', onPress: () => navigation.navigate('VehicleReview') },
     ] : []),
+    { icon: 'wallet-outline', title: 'Payouts', subtitle: 'Your earnings and where we pay you', onPress: () => navigation.navigate('Payouts') },
     { icon: 'speedometer-outline', title: 'Host dashboard', subtitle: 'Requests and earnings from your vehicles', onPress: () => navigation.navigate('OwnerDashboard') },
   ];
 

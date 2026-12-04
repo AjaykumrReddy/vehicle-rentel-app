@@ -31,6 +31,8 @@ import SetVehicleAvailabilityScreen from '../screens/vehicle/SetVehicleAvailabil
 import OwnerDashboardScreen from '../screens/owner/OwnerDashboardScreen';
 import ChatScreen from '../screens/chat/ChatScreen';
 import NotificationsScreen from '../screens/notifications/NotificationsScreen';
+import PayoutsScreen from '../screens/payouts/PayoutsScreen';
+import PayoutsDueScreen from '../screens/payouts/PayoutsDueScreen';
 import VehicleDocumentsScreen from '../screens/vehicle/VehicleDocumentsScreen';
 import VehicleReviewScreen from '../screens/vehicle/VehicleReviewScreen';
 import LicenceScreen from '../screens/licence/LicenceScreen';
@@ -83,6 +85,8 @@ export default function RootNavigator() {
         <Stack.Screen name="BookingDetails" component={BookingDetailsScreen} options={{ headerShown: false }} />
         <Stack.Screen name="WriteReview" component={WriteReviewScreen} options={{ headerShown: false }} />
         <Stack.Screen name="OwnerDashboard" component={OwnerDashboardScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="Payouts" component={PayoutsScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="PayoutsDue" component={PayoutsDueScreen} options={{ headerShown: false }} />
         <Stack.Screen name="VehicleDocuments" component={VehicleDocumentsScreen} options={{ headerShown: false }} />
         <Stack.Screen name="VehicleReview" component={VehicleReviewScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Licence" component={LicenceScreen} options={{ headerShown: false }} />
