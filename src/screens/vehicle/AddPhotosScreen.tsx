@@ -23,7 +23,8 @@ export default function AddPhotosScreen({ navigation, route }: { navigation: any
   const [loading, setLoading] = useState(false);
   const { alertConfig, visible, hideAlert, showError, showSuccess } = useAlert();
 
-  const next = () => navigation.navigate('AvailabilitySetup', { vehicleId });
+  const next = () => navigation.navigate('VehicleDocuments', { vehicleId, fromSetup: true });
+  const hasPlate = images.some((i) => i.shows_plate);
 
   const pickImage = async () => {
     if (images.length >= MAX_PHOTOS) {
@@ -38,7 +39,7 @@ export default function AddPhotosScreen({ navigation, route }: { navigation: any
       }
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [4, 3], quality: 0.8 });
       if (!result.canceled && result.assets[0]) {
-        setImages((prev) => [...prev, { uri: result.assets[0].uri, type: 'image/jpeg', name: `vehicle_photo_${Date.now()}.jpg` }]);
+        setImages((prev) => [...prev, { uri: result.assets[0].uri, type: 'image/jpeg', name: `vehicle_photo_${Date.now()}.jpg`, shows_plate: false }]);
       }
     } catch {
       showError('Could not open gallery', 'Please try again.');
@@ -49,7 +50,7 @@ export default function AddPhotosScreen({ navigation, route }: { navigation: any
     setLoading(true);
     try {
       await uploadVehiclePhotos(vehicleId, images);
-      showSuccess('Photos uploaded', 'Next, set when your vehicle is available and what it costs.', [{ text: 'Continue', onPress: next }]);
+      showSuccess('Photos uploaded', 'Next, add your RC and insurance so we can verify the vehicle.', [{ text: 'Continue', onPress: next }]);
     } catch (error) {
       showError('Upload failed', getErrorMessage(error, 'Check your connection and try again.'));
     } finally {
@@ -69,7 +70,7 @@ export default function AddPhotosScreen({ navigation, route }: { navigation: any
 
         <View style={styles.header}>
           <AppText variant="display">Add photos</AppText>
-          <AppText color="textSecondary" style={styles.subtitle}>Step 2 of 3 · Clear photos from the front, back and side get more bookings.</AppText>
+          <AppText color="textSecondary" style={styles.subtitle}>Step 2 of 4 · Add photos from the front, back and side. At least one must clearly show the number plate.</AppText>
         </View>
 
         <View style={styles.grid}>
@@ -83,6 +84,15 @@ export default function AddPhotosScreen({ navigation, route }: { navigation: any
                 style={styles.remove}
               >
                 <Ionicons name="close" size={16} color="#fff" />
+              </Pressable>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: !!image.shows_plate }}
+                onPress={() => setImages((prev) => prev.map((im, i) => (i === index ? { ...im, shows_plate: !im.shows_plate } : im)))}
+                style={[styles.plateTag, { backgroundColor: image.shows_plate ? colors.success : 'rgba(0,0,0,0.6)' }]}
+              >
+                <Ionicons name={image.shows_plate ? 'checkmark-circle' : 'ellipse-outline'} size={14} color="#fff" />
+                <AppText variant="caption" style={styles.plateTagText}>Shows plate</AppText>
               </Pressable>
               {index === 0 ? (
                 <View style={[styles.cover, { backgroundColor: colors.primary }]}>
@@ -108,7 +118,7 @@ export default function AddPhotosScreen({ navigation, route }: { navigation: any
           title={images.length > 0 ? `Upload ${images.length} ${images.length === 1 ? 'photo' : 'photos'}` : 'Upload photos'}
           onPress={handleUpload}
           loading={loading}
-          disabled={images.length === 0}
+          disabled={images.length === 0 || !hasPlate}
           style={styles.cta}
         />
       </ScrollView>
@@ -130,6 +140,8 @@ const styles = StyleSheet.create({
   tile: { width: '47.5%', aspectRatio: 4 / 3, borderRadius: radius.lg, overflow: 'hidden' },
   thumb: { width: '100%', height: '100%' },
   remove: { position: 'absolute', top: 8, right: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
+  plateTag: { position: 'absolute', left: 8, top: 8, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
+  plateTagText: { color: '#fff', marginLeft: 4, fontWeight: '700' },
   cover: { position: 'absolute', left: 8, bottom: 8, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
   add: { borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   addText: { marginTop: 4 },

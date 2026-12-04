@@ -26,7 +26,10 @@ export default function ProfileMenu({ navigation, onLogout }: Props) {
     { icon: 'card-outline', title: 'Driving licence', subtitle: licenceText[licence?.status ?? 'none'], onPress: () => navigation.navigate('Licence'), badge: licence && ['none', 'rejected', 'expired'].includes(licence.status) ? 1 : 0 },
     { icon: 'notifications-outline', title: 'Notifications', subtitle: unread ? `${unread} new` : 'Updates about your trips', onPress: () => navigation.navigate('Notifications'), badge: unread },
     { icon: 'receipt-outline', title: 'My trips', subtitle: 'Bookings you have made', onPress: () => navigation.navigate('MyBookings') },
-    ...(licence?.is_admin ? [{ icon: 'shield-checkmark-outline' as const, title: 'Review licences', subtitle: 'Approve renters', onPress: () => navigation.navigate('LicenceReview') }] : []),
+    ...(licence?.is_admin ? [
+      { icon: 'shield-checkmark-outline' as const, title: 'Review licences', subtitle: 'Approve renters', onPress: () => navigation.navigate('LicenceReview') },
+      { icon: 'car-sport-outline' as const, title: 'Review vehicles', subtitle: 'Check documents and plates', onPress: () => navigation.navigate('VehicleReview') },
+    ] : []),
     { icon: 'speedometer-outline', title: 'Host dashboard', subtitle: 'Requests and earnings from your vehicles', onPress: () => navigation.navigate('OwnerDashboard') },
   ];
 

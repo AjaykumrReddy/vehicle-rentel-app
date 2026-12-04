@@ -64,7 +64,7 @@ export default function AvailabilitySetupScreen({ navigation, route }: { navigat
           <BackButton onPress={() => navigation.goBack()} />
           <View style={styles.header}>
             <AppText variant="display">Set your rates</AppText>
-            <AppText color="textSecondary" style={styles.subtitle}>Step 3 of 3 · You can change these any time.</AppText>
+            <AppText color="textSecondary" style={styles.subtitle}>Step 4 of 4 · You can change these any time.</AppText>
           </View>
 
           <TextField

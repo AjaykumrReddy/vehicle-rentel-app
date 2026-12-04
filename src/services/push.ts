@@ -65,6 +65,8 @@ export function routeForNotification(data: PushData): { name: string; params?: a
   if (!data) return null;
   if (data.type === 'rating_received') return { name: 'Profile' };
   if (data.type === 'licence_reviewed') return { name: 'Licence' };
+  if (data.type === 'vehicle_reviewed') return { name: 'Profile' };
+  if (data.type === 'vehicle_submitted') return { name: 'VehicleReview' };
   if (data.type === 'licence_submitted') return { name: 'LicenceReview' };
   if (data.role === 'owner' && data.type !== 'chat_message') return { name: 'OwnerDashboard' };
   if (data.bookingId) return { name: 'BookingDetails', params: { booking: { id: data.bookingId } } };

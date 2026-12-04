@@ -55,7 +55,9 @@ export default function MyVehiclesSection({ vehicles, onAddVehicle, onVehicleDel
     ]);
   };
 
+  const notApproved = selected && selected.verification_status && selected.verification_status !== 'approved';
   const actions: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; danger?: boolean }[] = [
+    ...(notApproved ? [{ icon: 'shield-checkmark-outline' as const, label: 'Documents and verification', onPress: () => { setShowMenu(false); navigation?.navigate('VehicleDocuments', { vehicleId: selected.id }); } }] : []),
     { icon: 'images-outline', label: 'Update photos', onPress: () => go('updatePhotos') },
     { icon: 'calendar-outline', label: 'Set availability', onPress: () => go('SetVehicleAvailability') },
     { icon: 'trash-outline', label: 'Delete vehicle', onPress: confirmDelete, danger: true },
@@ -95,7 +97,10 @@ export default function MyVehiclesSection({ vehicles, onAddVehicle, onVehicleDel
               <View style={styles.details}>
                 <AppText variant="bodyStrong" numberOfLines={1}>{v.brand} {v.model}</AppText>
                 <View style={styles.chip}>
-                  <StatusChip label={v.available ? 'Available' : 'Unavailable'} tone={v.available ? 'success' : 'neutral'} />
+                  {v.verification_status === 'draft' ? <StatusChip label="Add documents to go live" tone="warning" />
+                    : v.verification_status === 'pending' ? <StatusChip label="Being checked" tone="info" />
+                    : v.verification_status === 'rejected' ? <StatusChip label="Needs changes" tone="danger" />
+                    : <StatusChip label={v.available ? 'Available' : 'Unavailable'} tone={v.available ? 'success' : 'neutral'} />}
                 </View>
               </View>
               <Pressable

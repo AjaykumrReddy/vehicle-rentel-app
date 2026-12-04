@@ -125,7 +125,7 @@ export default function AddVehicleScreen({ navigation, route }: { navigation: an
           <BackButton onPress={() => navigation.goBack()} />
           <View style={styles.header}>
             <AppText variant="display">Add your vehicle</AppText>
-            <AppText color="textSecondary" style={styles.subtitle}>Step 1 of 3 · Details</AppText>
+            <AppText color="textSecondary" style={styles.subtitle}>Step 1 of 4 · Details</AppText>
           </View>
 
           <AppText variant="label" color="textSecondary" style={styles.groupLabel}>Vehicle type</AppText>

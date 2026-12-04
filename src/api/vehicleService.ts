@@ -69,6 +69,7 @@ export const uploadVehiclePhotos = async (vehicleId: string, files: any[]) => {
     
     const formData = new FormData();
     
+    if (files.some((f) => f.shows_plate)) formData.append('plate_flags', files.map((f) => (f.shows_plate ? '1' : '0')).join(','));
     files.forEach((file, index) => {
       formData.append('files', {
         uri: file.uri,
