@@ -37,7 +37,7 @@
         }
       ],
       "expo-router",
-      ["expo-notifications", { "color": "#1F5EFF" }]
+      ["expo-notifications", { "icon": "./assets/notification-icon.png", "color": "#1F5EFF" }]
     ],
     "extra": {
       "router": {},
