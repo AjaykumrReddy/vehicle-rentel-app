@@ -42,6 +42,9 @@ export default function OwnerDashboardScreen({ navigation }) {
   const [editRates, setEditRates] = useState({ hourly: '', daily: '' });
   const [rateError, setRateError] = useState('');
   const [startFor, setStartFor] = useState(null);
+  const [cancelFor, setCancelFor] = useState(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelError, setCancelError] = useState('');
   const [pickupCode, setPickupCode] = useState('');
   const [startError, setStartError] = useState('');
   const [completeFor, setCompleteFor] = useState(null);
@@ -169,6 +172,21 @@ export default function OwnerDashboardScreen({ navigation }) {
       ]
     );
 
+  const openCancel = (booking) => { setCancelFor(booking); setCancelReason(''); setCancelError(''); };
+
+  const submitCancel = async () => {
+    if (cancelReason.trim().length < 3) { setCancelError('Tell the renter why, for example "Vehicle broke down".'); return; }
+    setTripBusy(true);
+    const result = await OwnerService.cancelBooking(cancelFor.id, cancelReason.trim());
+    setTripBusy(false);
+    if (!result.success) { setCancelError(result.error); return; }
+    const cancelled = cancelFor;
+    setActiveBookings((prev) => prev.filter((b) => b.id !== cancelled.id));
+    setCancelFor(null);
+    loadDashboardData();
+    showSuccess('Booking cancelled', 'The renter is being refunded in full and has been told. Repeated cancellations can lead to your listings being reviewed.');
+  };
+
   const openStart = (booking) => { setStartFor(booking); setPickupCode(''); setStartError(''); };
   const openComplete = (booking) => { setCompleteFor(booking); setKeepDeposit(false); setDepositNote(''); setCompleteError(''); };
 
@@ -240,7 +258,7 @@ export default function OwnerDashboardScreen({ navigation }) {
           />
         );
       }
-      if (i === 1) return <ActiveBookingCard item={item} onChat={handleChatPress} onStart={openStart} onComplete={openComplete} onExtend={extendWait} onNoShow={confirmNoShow} />;
+      if (i === 1) return <ActiveBookingCard item={item} onChat={handleChatPress} onStart={openStart} onComplete={openComplete} onExtend={extendWait} onNoShow={confirmNoShow} onCancel={openCancel} />;
       return <VehicleCard item={item} onToggleAvailability={toggleVehicleAvailability} onEditRates={handleEditVehicle} />;
     };
 
@@ -287,6 +305,24 @@ export default function OwnerDashboardScreen({ navigation }) {
               <View style={styles.sheetButtons}>
                 <Button title="Cancel" variant="secondary" onPress={() => setEditVehicleModal(false)} style={styles.flex} />
                 <Button title="Save rates" onPress={handleSaveVehicleRates} style={styles.flex} />
+              </View>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal visible={!!cancelFor} animationType="fade" transparent onRequestClose={() => setCancelFor(null)}>
+        <KeyboardAvoidingView behavior={'padding'} style={styles.flex}>
+          <Pressable style={styles.overlay} onPress={() => setCancelFor(null)}>
+            <Pressable style={[styles.sheet, { backgroundColor: colors.surface }]} onPress={() => {}}>
+              <AppText variant="heading" style={styles.sheetTitle}>Cancel this booking?</AppText>
+              <AppText color="textSecondary" style={styles.sheetText}>
+                The renter gets a full refund and is told right away. This counts against your cancellation record, and repeated cancellations can lead to your listings being reviewed.
+              </AppText>
+              <TextField label="Reason for the renter" value={cancelReason} placeholder="Vehicle broke down" onChangeText={(t) => { setCancelReason(t); setCancelError(''); }} error={cancelError} />
+              <View style={styles.sheetButtons}>
+                <Button title="Keep booking" variant="secondary" onPress={() => setCancelFor(null)} style={styles.flex} />
+                <Button title="Cancel booking" variant="danger" onPress={submitCancel} loading={tripBusy} style={styles.flex} />
               </View>
             </Pressable>
           </Pressable>

@@ -10,7 +10,7 @@ import { formatDateTime, formatDuration, formatINR, hoursBetween, formatTime } f
 import { radius } from '../../theme/tokens';
 
 /** Used for both pending requests (with Accept/Reject) and confirmed bookings (chat only). */
-export default function BookingRequestCard({ item, onAccept, onReject, onChat, onStart, onComplete, onExtend, onNoShow, active = false }) {
+export default function BookingRequestCard({ item, onAccept, onReject, onChat, onStart, onComplete, onExtend, onNoShow, onCancel, active = false }) {
   const { colors } = useTheme();
   const status = (item.status || '').toUpperCase();
   const inProgress = status === 'ACTIVE';
@@ -60,6 +60,12 @@ export default function BookingRequestCard({ item, onAccept, onReject, onChat, o
         </View>
       ) : null}
 
+      {active && !inProgress && paid && onCancel ? (
+        <Pressable onPress={() => onCancel(item)} hitSlop={8} accessibilityRole="button" style={styles.cancelLink}>
+          <AppText variant="caption" color="error">Cannot hand over? Cancel and refund the renter</AppText>
+        </Pressable>
+      ) : null}
+
       <View style={styles.actions}>
         <Pressable
           onPress={() => onChat && onChat(item)}
@@ -94,6 +100,7 @@ const styles = StyleSheet.create({
   timeCol: { flex: 1 },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
   hold: { marginTop: 12 },
+  cancelLink: { marginTop: 12, alignSelf: 'flex-start' },
   holdActions: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 2 },
   holdBtn: { minHeight: 40, paddingHorizontal: 4, marginRight: 8 },
   actions: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 10 },

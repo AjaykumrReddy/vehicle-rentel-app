@@ -57,6 +57,10 @@ class OwnerService {
     return run(() => ownerAPI.extendWait(bookingId), 'Could not extend the wait');
   }
 
+  cancelBooking(bookingId, reason) {
+    return run(() => ownerAPI.cancelBooking(bookingId, reason), 'Could not cancel the booking');
+  }
+
   markNoShow(bookingId) {
     return run(() => ownerAPI.markNoShow(bookingId), 'Could not mark a no-show');
   }
