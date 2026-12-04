@@ -276,7 +276,7 @@ export default function OwnerDashboardScreen({ navigation }) {
       </PagerView>
 
       <Modal visible={editVehicleModal} animationType="fade" transparent onRequestClose={() => setEditVehicleModal(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+        <KeyboardAvoidingView behavior={'padding'} style={styles.flex}>
           <Pressable style={styles.overlay} onPress={() => setEditVehicleModal(false)}>
             <Pressable style={[styles.sheet, { backgroundColor: colors.surface }]} onPress={() => {}}>
               <AppText variant="heading" style={styles.sheetTitle}>
@@ -294,7 +294,7 @@ export default function OwnerDashboardScreen({ navigation }) {
       </Modal>
 
       <Modal visible={!!startFor} animationType="fade" transparent onRequestClose={() => setStartFor(null)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+        <KeyboardAvoidingView behavior={'padding'} style={styles.flex}>
           <Pressable style={styles.overlay} onPress={() => setStartFor(null)}>
             <Pressable style={[styles.sheet, { backgroundColor: colors.surface }]} onPress={() => {}}>
               <AppText variant="heading" style={styles.sheetTitle}>Start trip</AppText>
@@ -320,7 +320,7 @@ export default function OwnerDashboardScreen({ navigation }) {
       </Modal>
 
       <Modal visible={!!completeFor} animationType="fade" transparent onRequestClose={() => setCompleteFor(null)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+        <KeyboardAvoidingView behavior={'padding'} style={styles.flex}>
           <Pressable style={styles.overlay} onPress={() => setCompleteFor(null)}>
             <Pressable style={[styles.sheet, { backgroundColor: colors.surface }]} onPress={() => {}}>
               <AppText variant="heading" style={styles.sheetTitle}>Complete trip</AppText>

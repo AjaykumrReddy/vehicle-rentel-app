@@ -173,7 +173,7 @@ export default function ChatScreen({ route, navigation }) {
         </View>
       </View>
 
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={styles.flex} behavior={'padding'}>
         {loading ? (
           <View style={styles.messagesContent}>
             <Skeleton height={44} width="60%" radius={16} style={{ marginBottom: 12 }} />

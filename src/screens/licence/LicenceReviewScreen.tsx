@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { FlatList, Image, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Image, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -51,6 +51,7 @@ export default function LicenceReviewScreen({ navigation }: { navigation: any })
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <View style={styles.top}>
         <BackButton onPress={() => navigation.goBack()} />
         <AppText variant="title" style={styles.title}>Licences to review</AppText>
@@ -59,6 +60,7 @@ export default function LicenceReviewScreen({ navigation }: { navigation: any })
         <View style={styles.list}><Skeleton height={260} /></View>
       ) : (
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={items}
           keyExtractor={(i) => i.user_id}
           contentContainerStyle={items.length ? styles.list : styles.emptyWrap}
@@ -93,6 +95,7 @@ export default function LicenceReviewScreen({ navigation }: { navigation: any })
         />
       )}
       {alertConfig && <CustomAlert visible={visible} title={alertConfig.title} message={alertConfig.message} buttons={alertConfig.buttons} type={alertConfig.type} onClose={hideAlert} />}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
