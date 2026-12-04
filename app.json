@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "com.vehiclerental.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#1F5EFF"

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "671330134825",
+    "project_id": "vaahi-213ca",
+    "storage_bucket": "vaahi-213ca.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:671330134825:android:eff23b668d8f75b06be538",
+        "android_client_info": {
+          "package_name": "com.vehiclerental.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCGix_ChD715w7B548tfVHUAXjbMklE04o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
