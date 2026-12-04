@@ -34,7 +34,7 @@ export default function SplashScreen({ navigation }: { navigation: any }) {
       <StatusBar barStyle="light-content" backgroundColor={BRAND.blue} />
       <SafeAreaView style={styles.safe}>
         <View style={styles.top}>
-          <AppText style={styles.wordmark}>Redi{'\n'}Rental</AppText>
+          <AppText style={styles.wordmark}>Vaahi</AppText>
           <AppText style={styles.tagline}>Rent a ride. Rent out yours.</AppText>
         </View>
         <RoadLine />

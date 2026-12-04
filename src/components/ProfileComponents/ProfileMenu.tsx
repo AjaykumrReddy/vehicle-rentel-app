@@ -69,7 +69,7 @@ export default function ProfileMenu({ navigation, onLogout }: Props) {
         <AppText variant="bodyStrong" color="error" style={styles.logoutText}>Log out</AppText>
       </Pressable>
 
-      <AppText variant="caption" color="textSecondary" style={styles.version}>Redi Rental · Version 1.0.0</AppText>
+      <AppText variant="caption" color="textSecondary" style={styles.version}>Vaahi · Version 1.0.0</AppText>
     </View>
   );
 }

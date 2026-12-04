@@ -1,4 +1,4 @@
-// Design tokens for Redi Rental. Colours live in ThemeContext (light/dark); everything else is here.
+// Design tokens for Vaahi. Colours live in ThemeContext (light/dark); everything else is here.
 
 export const fonts = {
   regular: 'PlusJakartaSans_400Regular',
@@ -26,7 +26,7 @@ export const spacing = {
 } as const;
 
 export const BRAND = {
-  name: 'Redi Rental',
+  name: 'Vaahi',
   blue: '#1F5EFF',
   amber: '#FFB020',
 } as const;

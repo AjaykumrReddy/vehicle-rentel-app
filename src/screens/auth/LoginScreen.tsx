@@ -70,7 +70,7 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
           <Button title="Get OTP" onPress={handleSendOTP} loading={loading} disabled={mobile.length < 10} />
 
           <View style={styles.footer}>
-            <AppText color="textSecondary">New to Redi Rental? </AppText>
+            <AppText color="textSecondary">New to Vaahi? </AppText>
             <Pressable onPress={() => navigation.navigate('Signup')} hitSlop={10} accessibilityRole="link">
               <AppText variant="bodyStrong" color="primary">Create an account</AppText>
             </Pressable>
