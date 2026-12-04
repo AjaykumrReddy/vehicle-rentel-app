@@ -5,7 +5,6 @@ import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useNotifications } from '../../contexts/NotificationContext';
-import { enableBoth, useUserType } from '../../hooks/useUserType';
 import AppText from '../ui/AppText';
 import { radius } from '../../theme/tokens';
 
@@ -21,7 +20,6 @@ export default function ProfileMenu({ navigation, onLogout, onDeleteAccount }: P
   const { colors, isDarkMode, toggleTheme } = useTheme();
   const { unread } = useNotifications();
   const [licence, setLicence] = useState<MyLicence | null>(null);
-  const { type } = useUserType();
   useFocusEffect(useCallback(() => { getMyLicence().then(setLicence).catch(() => {}); }, []));
   const licenceText: Record<string, string> = { none: 'Needed to book a vehicle', pending: 'Being checked', approved: 'Approved', rejected: 'Not accepted. Add it again', expired: 'Expired. Add your renewed licence' };
 
@@ -29,16 +27,14 @@ export default function ProfileMenu({ navigation, onLogout, onDeleteAccount }: P
     { icon: 'card-outline', title: 'Driving licence', subtitle: licenceText[licence?.status ?? 'none'], onPress: () => navigation.navigate('Licence'), badge: licence && ['none', 'rejected', 'expired'].includes(licence.status) ? 1 : 0 },
     { icon: 'notifications-outline', title: 'Notifications', subtitle: unread ? `${unread} new` : 'Updates about your trips', onPress: () => navigation.navigate('Notifications'), badge: unread },
     { icon: 'receipt-outline', title: 'My trips', subtitle: 'Bookings you have made', onPress: () => navigation.navigate('MyBookings') },
-    ...(type === 'rider' ? [{ icon: 'add-circle-outline' as const, title: 'Rent out your vehicle', subtitle: 'List a bike, scooter or car and earn', onPress: () => navigation.navigate('AddVehicle') }] : []),
-    ...(type === 'owner' ? [{ icon: 'search-outline' as const, title: 'Rent a vehicle', subtitle: 'Also book rides with this account', onPress: async () => { try { await enableBoth(); navigation.navigate('Search'); } catch { Alert.alert('Could not switch', 'Check your connection and try again.'); } } }] : []),
     ...(licence?.is_admin ? [
       { icon: 'shield-checkmark-outline' as const, title: 'Review licences', subtitle: 'Approve renters', onPress: () => navigation.navigate('LicenceReview') },
       { icon: 'cash-outline' as const, title: 'Payouts due', subtitle: 'Pay owners and record it', onPress: () => navigation.navigate('PayoutsDue') },
       { icon: 'car-sport-outline' as const, title: 'Review vehicles', subtitle: 'Check documents and plates', onPress: () => navigation.navigate('VehicleReview') },
       { icon: 'flag-outline' as const, title: 'Review reports', subtitle: 'Problems reported by users', onPress: () => navigation.navigate('ReportsReview') },
     ] : []),
-    ...(type !== 'rider' ? [{ icon: 'wallet-outline' as const, title: 'Payouts', subtitle: 'Your earnings and where we pay you', onPress: () => navigation.navigate('Payouts') }] : []),
-    ...(type !== 'rider' ? [{ icon: 'speedometer-outline' as const, title: 'Host dashboard', subtitle: 'Requests and earnings from your vehicles', onPress: () => navigation.navigate('Host') }] : []),
+    { icon: 'wallet-outline', title: 'Payouts', subtitle: 'Your earnings and where we pay you', onPress: () => navigation.navigate('Payouts') },
+    { icon: 'speedometer-outline', title: 'Host dashboard', subtitle: 'Requests and earnings from your vehicles', onPress: () => navigation.navigate('OwnerDashboard') },
     { icon: 'help-buoy-outline', title: 'Help and support', subtitle: 'Report a problem or contact us', onPress: () => navigation.navigate('Support') },
   ];
 

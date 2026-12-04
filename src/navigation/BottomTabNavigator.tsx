@@ -23,8 +23,8 @@ const ALL_TABS: { name: string; label: string; icon: IconName; iconActive: IconN
   { name: 'Profile', label: 'Profile', icon: 'person-outline', iconActive: 'person', component: ProfileScreen },
 ];
 
-// Renters see Home, owners see Host, people who do both see both. Everyone has Trips (what they rent) and Profile.
-const tabsFor = (type: string) => ALL_TABS.filter((t) => (t.name === 'Search' ? type !== 'owner' : t.name === 'Host' ? type !== 'rider' : true));
+// Everyone can search, book and list. Owners (and people who do both) also get a Host tab for requests and earnings.
+const tabsFor = (type: string) => ALL_TABS.filter((t) => (t.name === 'Host' ? type !== 'rider' : true));
 
 export default function BottomTabNavigator() {
   const { colors } = useTheme();

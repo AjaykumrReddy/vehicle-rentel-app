@@ -15,12 +15,6 @@ export async function refreshUserType(force = false) {
   } catch { /* keep the stored value */ }
 }
 
-/** Lets a renter-only or owner-only user switch on the other side of the same account. */
-export async function enableBoth() {
-  await api.patch('/users/profile/user-type', { user_type: 'both' });
-  await saveUserType('both');
-}
-
 export function useUserType() {
   const [type, setType] = useState<UserType | null>(null);
   const alive = useRef(true);
