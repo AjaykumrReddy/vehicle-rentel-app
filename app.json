@@ -37,6 +37,7 @@
         }
       ],
       "expo-router",
+      ["expo-image-picker", { "photosPermission": "Vaahi uses your photos to add vehicle and licence pictures.", "cameraPermission": "Vaahi uses the camera to photograph your driving licence and vehicle." }],
       ["expo-notifications", { "icon": "./assets/notification-icon.png", "color": "#1F5EFF" }]
     ],
     "extra": {

@@ -64,6 +64,8 @@ type PushData = { type?: string; bookingId?: string; role?: 'owner' | 'renter' }
 export function routeForNotification(data: PushData): { name: string; params?: any } | null {
   if (!data) return null;
   if (data.type === 'rating_received') return { name: 'Profile' };
+  if (data.type === 'licence_reviewed') return { name: 'Licence' };
+  if (data.type === 'licence_submitted') return { name: 'LicenceReview' };
   if (data.role === 'owner' && data.type !== 'chat_message') return { name: 'OwnerDashboard' };
   if (data.bookingId) return { name: 'BookingDetails', params: { booking: { id: data.bookingId } } };
   return null;

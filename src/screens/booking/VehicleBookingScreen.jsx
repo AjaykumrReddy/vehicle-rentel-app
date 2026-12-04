@@ -112,7 +112,7 @@ export default function VehicleBookingScreen({ route, navigation }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { alertConfig, visible, hideAlert, showError } = useAlert();
+  const { alertConfig, visible, hideAlert, showError, showWarning } = useAlert();
 
   const [winIndex, setWinIndex] = useState(0);
   const [pickup, setPickup] = useState(null);
@@ -195,7 +195,15 @@ export default function VehicleBookingScreen({ route, navigation }) {
         booking: { ...created, vehicle, total_amount: Number(created.total_amount ?? price.total) },
       });
     } catch (err) {
-      showError('Booking failed', getErrorMessage(err, 'We could not create your booking. Try again.'));
+      if (err?.response?.status === 403) {
+        // The only 403 here is the licence check; the server's message says which case it is
+        showWarning('Driving licence needed', getErrorMessage(err, 'Add your driving licence to book.'), [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Open licence', onPress: () => navigation.navigate('Licence') },
+        ]);
+      } else {
+        showError('Booking failed', getErrorMessage(err, 'We could not create your booking. Try again.'));
+      }
     } finally {
       setBooking(false);
     }

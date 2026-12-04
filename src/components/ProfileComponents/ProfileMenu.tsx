@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { getMyLicence, MyLicence } from '../../api/licenceService';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -16,10 +18,15 @@ type Row = { icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: stri
 export default function ProfileMenu({ navigation, onLogout }: Props) {
   const { colors, isDarkMode, toggleTheme } = useTheme();
   const { unread } = useNotifications();
+  const [licence, setLicence] = useState<MyLicence | null>(null);
+  useFocusEffect(useCallback(() => { getMyLicence().then(setLicence).catch(() => {}); }, []));
+  const licenceText: Record<string, string> = { none: 'Needed to book a vehicle', pending: 'Being checked', approved: 'Approved', rejected: 'Not accepted. Add it again', expired: 'Expired. Add your renewed licence' };
 
   const rows: Row[] = [
+    { icon: 'card-outline', title: 'Driving licence', subtitle: licenceText[licence?.status ?? 'none'], onPress: () => navigation.navigate('Licence'), badge: licence && ['none', 'rejected', 'expired'].includes(licence.status) ? 1 : 0 },
     { icon: 'notifications-outline', title: 'Notifications', subtitle: unread ? `${unread} new` : 'Updates about your trips', onPress: () => navigation.navigate('Notifications'), badge: unread },
     { icon: 'receipt-outline', title: 'My trips', subtitle: 'Bookings you have made', onPress: () => navigation.navigate('MyBookings') },
+    ...(licence?.is_admin ? [{ icon: 'shield-checkmark-outline' as const, title: 'Review licences', subtitle: 'Approve renters', onPress: () => navigation.navigate('LicenceReview') }] : []),
     { icon: 'speedometer-outline', title: 'Host dashboard', subtitle: 'Requests and earnings from your vehicles', onPress: () => navigation.navigate('OwnerDashboard') },
   ];
 
