@@ -26,7 +26,8 @@ const EMPTY = {
   2: { icon: 'add-circle-outline', title: 'No vehicles listed', message: 'Add a vehicle from your profile to start earning.' },
 };
 
-export default function OwnerDashboardScreen({ navigation }) {
+export default function OwnerDashboardScreen({ navigation, route }) {
+  const isTab = route?.name === 'Host';
   const { colors } = useTheme();
   const { alertConfig, visible, hideAlert, showError, showSuccess, showWarning } = useAlert();
   const [activeTab, setActiveTab] = useState(0);
@@ -278,7 +279,7 @@ export default function OwnerDashboardScreen({ navigation }) {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
-        <BackButton onPress={() => navigation.goBack()} />
+        {isTab ? null : <BackButton onPress={() => navigation.goBack()} />}
         <View style={styles.headerText}>
           <AppText variant="title">Host dashboard</AppText>
           <AppText color="textSecondary">Requests, vehicles and earnings</AppText>

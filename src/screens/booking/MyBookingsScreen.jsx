@@ -14,6 +14,7 @@ import CustomAlert from '../../components/CommonComponents/CustomAlert';
 import AppText from '../../components/ui/AppText';
 import Skeleton from '../../components/ui/Skeleton';
 import EmptyState from '../../components/ui/EmptyState';
+import { enableBoth } from '../../hooks/useUserType';
 
 const FILTERS = [
   { key: 0, label: 'All', match: () => true, empty: "You have not booked anything yet" },
@@ -134,7 +135,7 @@ export default function MyBookingsScreen({ navigation }) {
             title={filter.empty}
             message={filter.key === 0 ? 'Find a vehicle and your trips will show up here.' : undefined}
             actionLabel={filter.key === 0 ? 'Find a ride' : undefined}
-            onAction={filter.key === 0 ? () => navigation.navigate('Search') : undefined}
+            onAction={filter.key === 0 ? async () => { try { await enableBoth(); } catch (e) { /* offline: the tab may not exist yet */ } navigation.navigate('Search'); } : undefined}
           />
         ) : (
           items.map((booking, index) => (

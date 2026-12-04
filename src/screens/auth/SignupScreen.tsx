@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { getSignupIntent } from '../../utils/storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { sendOTP, registerUser } from '../../api/authService';
@@ -23,6 +24,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function SignupScreen({ navigation }: { navigation: any }) {
   const { colors } = useTheme();
   const [userType, setUserType] = useState<UserType | null>(null);
+  useEffect(() => { getSignupIntent().then((i) => { if (i === 'rider' || i === 'owner') setUserType((cur) => cur ?? i); }); }, []);
   const [name, setName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [email, setEmail] = useState('');

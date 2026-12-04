@@ -59,3 +59,24 @@ export const markOnboardingSeen = async () => {
     console.error('Error saving onboarding flag:', error);
   }
 };
+
+// ---- who the user is: rider, owner or both (one account can do both) ----
+const INTENT_KEY = 'signup_intent';
+const typeListeners = new Set();
+
+export const setSignupIntent = async (intent) => {
+  try { await AsyncStorage.setItem(INTENT_KEY, intent); } catch (e) { /* optional */ }
+};
+export const getSignupIntent = async () => {
+  try { return await AsyncStorage.getItem(INTENT_KEY); } catch (e) { return null; }
+};
+
+export const onUserTypeChange = (fn) => { typeListeners.add(fn); return () => typeListeners.delete(fn); };
+
+/** Saves the user's type locally and tells the tab bar to update. */
+export const saveUserType = async (userType) => {
+  const user = await getUserData();
+  if (!user || user.user_type === userType) return;
+  await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify({ ...user, user_type: userType }));
+  typeListeners.forEach((fn) => fn(userType));
+};

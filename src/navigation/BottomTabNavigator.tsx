@@ -1,4 +1,5 @@
 import React from 'react';
+import { View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,24 +8,35 @@ import { fonts } from '../theme/tokens';
 import SearchScreen from '../screens/common/SearchScreen';
 import MyBookingsScreen from '../screens/booking/MyBookingsScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
+import OwnerDashboardScreen from '../screens/owner/OwnerDashboardScreen';
+import { useUserType } from '../hooks/useUserType';
 
 const Tab = createBottomTabNavigator();
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
 // Route names stay the same (other screens navigate to them by name); labels and icons are what people see.
-const TABS: { name: string; label: string; icon: IconName; iconActive: IconName; component: React.ComponentType<any> }[] = [
+const ALL_TABS: { name: string; label: string; icon: IconName; iconActive: IconName; component: React.ComponentType<any> }[] = [
   { name: 'Search', label: 'Home', icon: 'search-outline', iconActive: 'search', component: SearchScreen },
+  { name: 'Host', label: 'Host', icon: 'speedometer-outline', iconActive: 'speedometer', component: OwnerDashboardScreen },
   { name: 'MyBookings', label: 'Trips', icon: 'car-sport-outline', iconActive: 'car-sport', component: MyBookingsScreen },
   { name: 'Profile', label: 'Profile', icon: 'person-outline', iconActive: 'person', component: ProfileScreen },
 ];
 
+// Renters see Home, owners see Host, people who do both see both. Everyone has Trips (what they rent) and Profile.
+const tabsFor = (type: string) => ALL_TABS.filter((t) => (t.name === 'Search' ? type !== 'owner' : t.name === 'Host' ? type !== 'rider' : true));
+
 export default function BottomTabNavigator() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { type, refresh } = useUserType();
+  if (!type) return <View style={{ flex: 1, backgroundColor: colors.background }} />;
+  const TABS = tabsFor(type);
 
   return (
     <Tab.Navigator
+      key={type}
+      screenListeners={{ focus: () => { refresh(); } }}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
