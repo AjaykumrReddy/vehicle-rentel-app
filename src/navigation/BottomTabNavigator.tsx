@@ -7,7 +7,6 @@ import { fonts } from '../theme/tokens';
 import SearchScreen from '../screens/common/SearchScreen';
 import MyBookingsScreen from '../screens/booking/MyBookingsScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
-import MapScreen from '../screens/common/MapScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -16,7 +15,6 @@ type IconName = keyof typeof Ionicons.glyphMap;
 // Route names stay the same (other screens navigate to them by name); labels and icons are what people see.
 const TABS: { name: string; label: string; icon: IconName; iconActive: IconName; component: React.ComponentType<any> }[] = [
   { name: 'Search', label: 'Home', icon: 'search-outline', iconActive: 'search', component: SearchScreen },
-  { name: 'Map', label: 'Map', icon: 'map-outline', iconActive: 'map', component: MapScreen },
   { name: 'MyBookings', label: 'Trips', icon: 'car-sport-outline', iconActive: 'car-sport', component: MyBookingsScreen },
   { name: 'Profile', label: 'Profile', icon: 'person-outline', iconActive: 'person', component: ProfileScreen },
 ];

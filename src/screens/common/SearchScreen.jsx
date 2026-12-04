@@ -266,21 +266,6 @@ export default function SearchScreen({ navigation, route }) {
         ) : null}
 
         <Button title="Search vehicles" icon="search" onPress={handleSearch} style={styles.cta} />
-
-        <Pressable
-          onPress={() => navigation.navigate('Map')}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.mapCard, { backgroundColor: colors.primarySoft, opacity: pressed ? 0.85 : 1 }]}
-        >
-          <View style={[styles.mapIcon, { backgroundColor: colors.primary }]}>
-            <Ionicons name="map" size={22} color={colors.onPrimary} />
-          </View>
-          <View style={styles.rowBody}>
-            <AppText variant="bodyStrong">Browse on the map</AppText>
-            <AppText variant="caption" color="textSecondary">See every vehicle near you</AppText>
-          </View>
-          <Ionicons name="arrow-forward" size={20} color={colors.primary} />
-        </Pressable>
       </ScrollView>
 
       {showDayPicker && (
@@ -356,8 +341,6 @@ const styles = StyleSheet.create({
   error: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: radius.md, marginTop: 12 },
   errorText: { marginLeft: 8, flex: 1 },
   cta: { marginTop: 20 },
-  mapCard: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: radius.lg, marginTop: 24 },
-  mapIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   backdrop: { flex: 1, backgroundColor: 'rgba(8,16,36,0.45)' },
   sheet: { borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: 24, paddingBottom: 32 },
   grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: 16 },

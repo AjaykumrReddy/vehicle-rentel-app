@@ -9,7 +9,6 @@ import SplashScreen from '../screens/common/SplashScreen';
 import OnboardingScreen from '../screens/common/OnboardingScreen';
 import SearchScreen from '../screens/common/SearchScreen';
 import VehicleResultsScreen from '../screens/common/VehicleResultsScreen';
-import MapScreen from '../screens/common/MapScreen';
 import LocationPickerScreen from '../screens/common/LocationPickerScreen';
 import BottomTabNavigator from './BottomTabNavigator';
 
@@ -69,7 +68,6 @@ export default function RootNavigator() {
         <Stack.Screen name="Search" component={SearchScreen} options={{ headerShown: false }} />
         <Stack.Screen name="VehicleResults" component={VehicleResultsScreen} options={{ headerShown: false }} />
         <Stack.Screen name="LocationPicker" component={LocationPickerScreen} options={{ headerShown: false }} />
-        <Stack.Screen name="Map" component={MapScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Profile" component={ProfileScreen} options={{ headerShown: false }} />
         <Stack.Screen name="AddVehicle" component={AddVehicleScreen} options={{ headerShown: false }} />
         <Stack.Screen name="ImageUpload" component={AddPhotosScreen} options={{ headerShown: false }} />
