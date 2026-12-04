@@ -35,6 +35,11 @@ import PayoutsScreen from '../screens/payouts/PayoutsScreen';
 import PayoutsDueScreen from '../screens/payouts/PayoutsDueScreen';
 import VehicleDocumentsScreen from '../screens/vehicle/VehicleDocumentsScreen';
 import VehicleReviewScreen from '../screens/vehicle/VehicleReviewScreen';
+import SupportScreen from '../screens/support/SupportScreen';
+import ReportScreen from '../screens/support/ReportScreen';
+import TripPhotosScreen from '../screens/support/TripPhotosScreen';
+import ReportsReviewScreen from '../screens/support/ReportsReviewScreen';
+import LegalScreen from '../screens/support/LegalScreen';
 import LicenceScreen from '../screens/licence/LicenceScreen';
 import LicenceReviewScreen from '../screens/licence/LicenceReviewScreen';
 
@@ -89,6 +94,11 @@ export default function RootNavigator() {
         <Stack.Screen name="PayoutsDue" component={PayoutsDueScreen} options={{ headerShown: false }} />
         <Stack.Screen name="VehicleDocuments" component={VehicleDocumentsScreen} options={{ headerShown: false }} />
         <Stack.Screen name="VehicleReview" component={VehicleReviewScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="Support" component={SupportScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="Report" component={ReportScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="TripPhotos" component={TripPhotosScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="ReportsReview" component={ReportsReviewScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="Legal" component={LegalScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Licence" component={LicenceScreen} options={{ headerShown: false }} />
         <Stack.Screen name="LicenceReview" component={LicenceReviewScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ headerShown: false }} />

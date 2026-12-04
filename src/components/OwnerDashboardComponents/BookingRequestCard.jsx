@@ -10,7 +10,7 @@ import { formatDateTime, formatDuration, formatINR, hoursBetween, formatTime } f
 import { radius } from '../../theme/tokens';
 
 /** Used for both pending requests (with Accept/Reject) and confirmed bookings (chat only). */
-export default function BookingRequestCard({ item, onAccept, onReject, onChat, onStart, onComplete, onExtend, onNoShow, onCancel, active = false }) {
+export default function BookingRequestCard({ item, onAccept, onReject, onChat, onStart, onComplete, onExtend, onNoShow, onCancel, onPhotos, active = false }) {
   const { colors } = useTheme();
   const status = (item.status || '').toUpperCase();
   const inProgress = status === 'ACTIVE';
@@ -63,6 +63,12 @@ export default function BookingRequestCard({ item, onAccept, onReject, onChat, o
       {active && !inProgress && paid && onCancel ? (
         <Pressable onPress={() => onCancel(item)} hitSlop={8} accessibilityRole="button" style={styles.cancelLink}>
           <AppText variant="caption" color="error">Cannot hand over? Cancel and refund the renter</AppText>
+        </Pressable>
+      ) : null}
+
+      {active && paid && onPhotos ? (
+        <Pressable onPress={() => onPhotos(item)} hitSlop={8} accessibilityRole="button" style={styles.cancelLink}>
+          <AppText variant="caption" color="primary">Trip photos and report a problem</AppText>
         </Pressable>
       ) : null}
 

@@ -15,6 +15,9 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { NotificationProvider } from './contexts/NotificationContext';
 import InAppNotificationBanner from './components/CommonComponents/InAppNotificationBanner';
 import { WebSocketProvider } from './contexts/WebSocketContext';
+import { installCrashReporting } from './services/crashReporting';
+
+installCrashReporting();
 
 export default function App() {
   const [fontsLoaded] = useFonts({

@@ -8,6 +8,8 @@ import { unregisterPush } from '../../services/push';
 import { useNotifications } from '../../contexts/NotificationContext';
 import { getUserVehicles } from '../../api/authService';
 import { getMyRatings } from '../../api/reviewService';
+import { deleteMyAccount } from '../../api/supportService';
+import { getErrorMessage } from '../../utils/errors';
 import api from '../../api/axios';
 import ProfileHeader from '../../components/ProfileComponents/ProfileHeader';
 import MyVehiclesSection from '../../components/ProfileComponents/MyVehiclesSection';
@@ -20,7 +22,7 @@ import { useAlert } from '../../hooks/useAlert';
 
 export default function ProfileScreen({ navigation }: { navigation: any }) {
   const { colors } = useTheme();
-  const { alertConfig, visible, hideAlert, showWarning } = useAlert();
+  const { alertConfig, visible, hideAlert, showWarning, showError } = useAlert();
   const { clear: clearNotifications } = useNotifications();
   const [userData, setUserData] = useState<any>(null);
   const [vehicles, setVehicles] = useState<any[]>([]);
@@ -65,6 +67,18 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
     ]);
   };
 
+  const handleDeleteAccount = async () => {
+    try {
+      await deleteMyAccount();
+      await unregisterPush().catch(() => {});
+      await clearAuthData();
+      clearNotifications();
+      navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+    } catch (e) {
+      showError('Could not delete your account', getErrorMessage(e, 'Try again in a moment.'));
+    }
+  };
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.top}>
@@ -88,7 +102,7 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
             onVehicleDeleted={(id) => setVehicles((prev) => prev.filter((v) => v.id !== id))}
             navigation={navigation}
           />
-          <ProfileMenu navigation={navigation} onLogout={handleLogout} />
+          <ProfileMenu navigation={navigation} onLogout={handleLogout} onDeleteAccount={handleDeleteAccount} />
         </ScrollView>
       )}
 

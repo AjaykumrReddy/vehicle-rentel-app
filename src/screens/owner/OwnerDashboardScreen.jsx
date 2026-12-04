@@ -258,7 +258,7 @@ export default function OwnerDashboardScreen({ navigation }) {
           />
         );
       }
-      if (i === 1) return <ActiveBookingCard item={item} onChat={handleChatPress} onStart={openStart} onComplete={openComplete} onExtend={extendWait} onNoShow={confirmNoShow} onCancel={openCancel} />;
+      if (i === 1) return <ActiveBookingCard item={item} onChat={handleChatPress} onStart={openStart} onComplete={openComplete} onExtend={extendWait} onNoShow={confirmNoShow} onCancel={openCancel} onPhotos={(b) => navigation.navigate('TripPhotos', { bookingId: b.booking_id || b.id })} />;
       return <VehicleCard item={item} onToggleAvailability={toggleVehicleAvailability} onEditRates={handleEditVehicle} />;
     };
 

@@ -179,10 +179,12 @@ export default function BookingDetailsScreen({ route, navigation }) {
         </View>
       </ScrollView>
 
-      {(state.needsPayment || state.canChat || state.canCancel) && (
+      {(state.needsPayment || state.canChat || state.canCancel || isPaid) && (
         <View style={[styles.footer, { backgroundColor: colors.card, borderTopColor: colors.border }]}>
           {state.needsPayment ? <Button title={`Pay ${formatINR(booking.total_amount)}`} onPress={() => navigation.navigate('Payment', { booking })} /> : null}
           {state.canChat && !state.needsPayment ? <Button title="Chat with owner" icon="chatbubble-ellipses-outline" variant="secondary" onPress={() => navigation.navigate('Chat', { booking })} /> : null}
+          {isPaid && booking.status?.toUpperCase() !== 'CANCELLED' ? <Button title="Trip photos" icon="camera-outline" variant="secondary" onPress={() => navigation.navigate('TripPhotos', { bookingId })} style={styles.cancel} /> : null}
+          {isPaid && ['ACTIVE', 'COMPLETED'].includes(booking.status?.toUpperCase()) ? <Button title="Report a problem" icon="flag-outline" variant="ghost" onPress={() => navigation.navigate('Report', { bookingId })} style={styles.cancel} /> : null}
           {state.canCancel ? <Button title="Cancel booking" variant="danger" loading={cancelling} onPress={confirmCancel} style={styles.cancel} /> : null}
         </View>
       )}

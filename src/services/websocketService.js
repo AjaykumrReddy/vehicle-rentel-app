@@ -28,11 +28,13 @@ class WebSocketService {
     }
     
     const wsBaseUrl = API_BASE_URL.replace('https://', 'wss://').replace('http://', 'ws://');
-    const wsUrl = `${wsBaseUrl}/ws/chat?token=${token}`;
+    // The token is sent as the first message, not in the URL, so it never lands in server logs
+    const wsUrl = `${wsBaseUrl}/ws/chat`;
     
     this.ws = new WebSocket(wsUrl);
 
     this.ws.onopen = () => {
+      try { this.ws.send(JSON.stringify({ type: 'auth', token })); } catch (e) { /* the close handler reconnects */ }
 
       this.isConnected = true;
       this.reconnectAttempts = 0;

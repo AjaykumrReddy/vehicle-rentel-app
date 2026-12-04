@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { getMyLicence, MyLicence } from '../../api/licenceService';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useNotifications } from '../../contexts/NotificationContext';
@@ -11,11 +11,12 @@ import { radius } from '../../theme/tokens';
 interface Props {
   navigation: any;
   onLogout: () => void;
+  onDeleteAccount: () => void;
 }
 
 type Row = { icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string; onPress: () => void; badge?: number };
 
-export default function ProfileMenu({ navigation, onLogout }: Props) {
+export default function ProfileMenu({ navigation, onLogout, onDeleteAccount }: Props) {
   const { colors, isDarkMode, toggleTheme } = useTheme();
   const { unread } = useNotifications();
   const [licence, setLicence] = useState<MyLicence | null>(null);
@@ -30,10 +31,18 @@ export default function ProfileMenu({ navigation, onLogout }: Props) {
       { icon: 'shield-checkmark-outline' as const, title: 'Review licences', subtitle: 'Approve renters', onPress: () => navigation.navigate('LicenceReview') },
       { icon: 'cash-outline' as const, title: 'Payouts due', subtitle: 'Pay owners and record it', onPress: () => navigation.navigate('PayoutsDue') },
       { icon: 'car-sport-outline' as const, title: 'Review vehicles', subtitle: 'Check documents and plates', onPress: () => navigation.navigate('VehicleReview') },
+      { icon: 'flag-outline' as const, title: 'Review reports', subtitle: 'Problems reported by users', onPress: () => navigation.navigate('ReportsReview') },
     ] : []),
     { icon: 'wallet-outline', title: 'Payouts', subtitle: 'Your earnings and where we pay you', onPress: () => navigation.navigate('Payouts') },
     { icon: 'speedometer-outline', title: 'Host dashboard', subtitle: 'Requests and earnings from your vehicles', onPress: () => navigation.navigate('OwnerDashboard') },
+    { icon: 'help-buoy-outline', title: 'Help and support', subtitle: 'Report a problem or contact us', onPress: () => navigation.navigate('Support') },
   ];
+
+  const confirmDelete = () => Alert.alert(
+    'Delete your account?',
+    'Your name, phone number, licence, payout details and vehicles are removed. This cannot be undone. Booking and payment records stay, without your name.',
+    [{ text: 'Keep account', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: onDeleteAccount }],
+  );
 
   return (
     <View style={styles.wrap}>
@@ -81,6 +90,12 @@ export default function ProfileMenu({ navigation, onLogout }: Props) {
         <AppText variant="bodyStrong" color="error" style={styles.logoutText}>Log out</AppText>
       </Pressable>
 
+      <View style={styles.legal}>
+        <Pressable onPress={() => navigation.navigate('Legal', { page: 'terms' })} hitSlop={8}><AppText variant="caption" color="primary">Terms of use</AppText></Pressable>
+        <Pressable onPress={() => navigation.navigate('Legal', { page: 'privacy' })} hitSlop={8}><AppText variant="caption" color="primary">Privacy policy</AppText></Pressable>
+        <Pressable onPress={confirmDelete} hitSlop={8}><AppText variant="caption" color="error">Delete account</AppText></Pressable>
+      </View>
+
       <AppText variant="caption" color="textSecondary" style={styles.version}>Vaahi · Version 1.0.0</AppText>
     </View>
   );
@@ -95,5 +110,6 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
   logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: radius.md, marginTop: 20 },
   logoutText: { marginLeft: 8 },
+  legal: { flexDirection: 'row', justifyContent: 'center', gap: 22, marginTop: 20 },
   version: { textAlign: 'center', marginTop: 20 },
 });
